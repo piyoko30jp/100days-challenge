@@ -1,0 +1,385 @@
+:root {
+  color-scheme: light;
+  --paper: #F9F6F0;
+  --ink: #1E293B;
+  --muted: #77756F;
+  --vermilion: #D9381E;
+  --gold: #C5A059;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  color: var(--ink);
+  font-family: "Shippori Mincho", "Noto Serif JP", "Yu Mincho", serif;
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(ellipse at 12% 18%, rgba(197, 160, 89, 0.08), transparent 34%),
+    radial-gradient(ellipse at 88% 82%, rgba(30, 41, 59, 0.035), transparent 36%),
+    repeating-linear-gradient(0deg, rgba(80, 68, 45, 0.012) 0, rgba(80, 68, 45, 0.012) 1px, transparent 1px, transparent 4px);
+}
+
+button {
+  font: inherit;
+}
+
+.page {
+  display: grid;
+  min-height: 100vh;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+  padding: 38px 20px 24px;
+}
+
+.omikuji-card {
+  position: relative;
+  width: min(100%, 480px);
+  padding: 1px;
+  background: linear-gradient(145deg, #d8be83, var(--gold) 48%, #b18b46);
+  box-shadow: 0 18px 55px rgba(37, 34, 27, 0.11), 0 3px 10px rgba(37, 34, 27, 0.04);
+}
+
+.card-content {
+  position: relative;
+  min-height: 620px;
+  padding: 42px 44px 25px;
+  overflow: hidden;
+  text-align: center;
+  background: #fff;
+}
+
+.card-content::before,
+.card-content::after {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  content: "";
+  border-color: rgba(197, 160, 89, 0.5);
+  border-style: solid;
+}
+
+.card-content::before {
+  top: 13px;
+  left: 13px;
+  border-width: 1px 0 0 1px;
+}
+
+.card-content::after {
+  right: 13px;
+  bottom: 13px;
+  border-width: 0 1px 1px 0;
+}
+
+.eyebrow,
+.page-caption,
+.result-label,
+.detail-label {
+  font-family: Arial, sans-serif;
+  letter-spacing: 0.16em;
+}
+
+.eyebrow {
+  margin: 0 0 15px;
+  color: var(--gold);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.eyebrow span {
+  margin-left: 7px;
+  color: #a7a29a;
+  font-size: 9px;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(24px, 6vw, 29px);
+  font-weight: 500;
+  letter-spacing: 0.07em;
+}
+
+.title-en {
+  display: block;
+  margin-top: 6px;
+  color: #8a847b;
+  font-family: Georgia, serif;
+  font-size: 12px;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+}
+
+.ornament {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 22px 0 16px;
+}
+
+.ornament::before,
+.ornament::after {
+  width: 34px;
+  height: 1px;
+  content: "";
+  background: #e6ddca;
+}
+
+.ornament span {
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  background: var(--gold);
+}
+
+.fortune-draw {
+  padding-top: 7px;
+}
+
+.crest {
+  width: 128px;
+  height: 146px;
+  margin: 0 auto 2px;
+  transform-origin: 50% 80%;
+}
+
+.crest svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.crest-outline,
+.crest-inner,
+.tube-top,
+.tube-base {
+  fill: none;
+  stroke: var(--gold);
+}
+
+.crest-outline {
+  stroke-width: 1.4;
+}
+
+.crest-inner {
+  stroke-width: 0.8;
+  opacity: 0.62;
+}
+
+.tube {
+  fill: #fffaf1;
+  stroke: #b89860;
+  stroke-width: 1.2;
+}
+
+.tube-top,
+.tube-base {
+  fill: #e8dcc1;
+  stroke-width: 1;
+}
+
+.tube-mark {
+  fill: none;
+  stroke: #c3a773;
+  stroke-linecap: round;
+  stroke-width: 1.2;
+}
+
+.charm {
+  fill: none;
+  stroke: #D9381E;
+  stroke-linecap: round;
+  stroke-width: 1.4;
+}
+
+.intro-copy {
+  margin: 10px 0 25px;
+  color: #77756f;
+  font-size: 13px;
+  letter-spacing: 0.09em;
+}
+
+.draw-button {
+  display: inline-flex;
+  min-width: 214px;
+  min-height: 50px;
+  align-items: center;
+  justify-content: center;
+  gap: 19px;
+  padding: 12px 22px;
+  border: 1px solid var(--ink);
+  color: #fff;
+  background: var(--ink);
+  cursor: pointer;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  transition: color 180ms ease, background 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+.draw-button span {
+  color: #ddc58f;
+  font-family: Arial, sans-serif;
+  font-size: 17px;
+  line-height: 1;
+}
+
+.draw-button:hover {
+  transform: translateY(-2px);
+  border-color: #D9381E;
+  background: #D9381E;
+}
+
+.draw-button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+}
+
+.draw-button:disabled {
+  cursor: wait;
+}
+
+.card-footnote {
+  margin: 25px 0 0;
+  color: #aaa49a;
+  font-size: 10px;
+  letter-spacing: 0.17em;
+}
+
+.page-caption {
+  margin: 0;
+  color: #a49d90;
+  font-size: 8px;
+}
+
+.result {
+  padding-top: 7px;
+  animation: result-appear 600ms ease both;
+}
+
+.result-label {
+  margin: 2px 0 9px;
+  color: #9a8b6a;
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
+.fortune-name {
+  margin: 0;
+  color: #D9381E;
+  font-size: 48px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  line-height: 1.25;
+}
+
+.fortune-message {
+  min-height: 54px;
+  margin: 14px 0 19px;
+  color: #4a4b4c;
+  font-size: 13px;
+  line-height: 1.9;
+}
+
+.details {
+  margin: 0 auto 20px;
+  border-top: 1px solid #eee9df;
+  text-align: left;
+}
+
+.detail-row {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 3px;
+  border-bottom: 1px solid #eee9df;
+}
+
+.detail-label {
+  color: #8e887e;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.detail-value,
+.color-value {
+  color: #343a40;
+  font-size: 12px;
+}
+
+.color-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.color-swatch {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  border: 1px solid rgba(30, 41, 59, 0.18);
+  border-radius: 50%;
+}
+
+.retry-button {
+  min-width: 190px;
+  min-height: 45px;
+  margin-top: 1px;
+}
+
+.is-shaking {
+  animation: shake 800ms ease-in-out;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@keyframes shake {
+  0%, 100% { transform: rotate(0) translateY(0); }
+  10%, 50%, 90% { transform: rotate(-6deg) translateY(-2px); }
+  30%, 70% { transform: rotate(6deg) translateY(1px); }
+}
+
+@keyframes result-appear {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 520px) {
+  .page {
+    gap: 15px;
+    padding: 20px 14px;
+  }
+
+  .card-content {
+    min-height: 590px;
+    padding: 36px 24px 23px;
+  }
+
+  .fortune-name {
+    font-size: 43px;
+  }
+
+  .detail-row {
+    grid-template-columns: 1fr 1.1fr;
+    gap: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

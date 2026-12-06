@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F9F6F0">
+  <title>今日の運勢 - Omikuji -</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="page">
+    <article class="omikuji-card" aria-labelledby="page-title">
+      <div class="card-content">
+        <p class="eyebrow">百日チャレンジ <span>— DAY 01 —</span></p>
+        <h1 id="page-title">今日の運勢 <span class="title-en">- Omikuji -</span></h1>
+        <div class="ornament" aria-hidden="true"><span></span></div>
+
+        <div class="fortune-draw" id="fortune-draw">
+          <div class="crest" aria-hidden="true">
+            <svg viewBox="0 0 120 140" role="presentation">
+              <path class="crest-outline" d="M60 5 108 33v56L60 135 12 89V33L60 5Z"/>
+              <path class="crest-inner" d="M60 17 97 39v44L60 117 23 83V39l37-22Z"/>
+              <path class="tube" d="M43 40h34v48H43z"/>
+              <path class="tube-top" d="M39 37h42v8H39z"/>
+              <path class="tube-base" d="M39 84h42v8H39z"/>
+              <path class="tube-mark" d="M51 53h18M51 60h18M51 67h18M51 74h18"/>
+              <path class="charm" d="M60 92v14m-7-7h14"/>
+            </svg>
+          </div>
+          <p class="intro-copy">静かな気持ちで、今日の一枚を。</p>
+          <button class="draw-button" id="draw-button" type="button">おみくじを引く <span aria-hidden="true">→</span></button>
+        </div>
+
+        <section class="result" id="result" aria-live="polite" aria-atomic="true" hidden>
+          <p class="result-label">あなたの今日の運勢</p>
+          <h2 class="fortune-name" id="fortune-name"></h2>
+          <p class="fortune-message" id="fortune-message"></p>
+          <div class="details">
+            <div class="detail-row">
+              <span class="detail-label">ラッキーアイテム</span>
+              <span class="detail-value" id="lucky-item"></span>
+            </div>
+            <div class="detail-row color-row">
+              <span class="detail-label">ラッキーカラー</span>
+              <span class="color-value"><span class="color-swatch" id="color-swatch" aria-hidden="true"></span><span id="lucky-color"></span></span>
+            </div>
+          </div>
+          <button class="draw-button retry-button" id="retry-button" type="button">もう一度引く <span aria-hidden="true">↻</span></button>
+        </section>
+
+        <p class="card-footnote">心に小さな追い風を。</p>
+      </div>
+    </article>
+    <p class="page-caption">TAKE A MOMENT, FIND YOUR FORTUNE</p>
+  </main>
+</body>
+</html>
