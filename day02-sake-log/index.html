@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F4F5F7">
+  <meta name="description" content="飲んだ日本酒の味わいと感想を記録するテイスティングログ。">
+  <title>SAKE TASTING LOG</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="page">
+    <a class="back-link" href="../index.html">← ALL WORKS</a>
+
+    <header class="page-header">
+      <p class="eyebrow">DAY 02 · TASTING JOURNAL</p>
+      <h1>SAKE TASTING LOG</h1>
+      <p class="intro">出会った一杯の味わいを、静かにコレクションする。</p>
+    </header>
+
+    <section class="panel" aria-labelledby="form-title">
+      <div class="section-heading">
+        <h2 id="form-title" class="label-en">NEW ENTRY</h2>
+        <span class="section-sub">記録する</span>
+      </div>
+
+      <form id="sake-form" novalidate>
+        <div class="field">
+          <label for="name">銘柄名 <span class="required">必須</span></label>
+          <input type="text" id="name" maxlength="40" placeholder="例：獺祭、十四代、亀齢" autocomplete="off" required>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="brewery">酒蔵名・都道府県</label>
+            <input type="text" id="brewery" maxlength="60" placeholder="例：山口県 / 旭酒造" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="type">特定名称・タイプ</label>
+            <select id="type"></select>
+          </div>
+        </div>
+
+        <div class="sliders">
+          <div class="slider">
+            <div class="slider-head">
+              <label for="sweetness">甘辛度</label>
+              <output class="value-pill" id="sweetness-value" for="sweetness">3</output>
+            </div>
+            <input type="range" id="sweetness" min="1" max="5" step="1" value="3">
+            <div class="slider-scale" aria-hidden="true"><span>甘口</span><span>辛口</span></div>
+          </div>
+          <div class="slider">
+            <div class="slider-head">
+              <label for="aroma">香り</label>
+              <output class="value-pill" id="aroma-value" for="aroma">3</output>
+            </div>
+            <input type="range" id="aroma" min="1" max="5" step="1" value="3">
+            <div class="slider-scale" aria-hidden="true"><span>穏やか</span><span>華やか</span></div>
+          </div>
+          <div class="slider">
+            <div class="slider-head">
+              <label for="body">キレ・ボディ</label>
+              <output class="value-pill" id="body-value" for="body">3</output>
+            </div>
+            <input type="range" id="body" min="1" max="5" step="1" value="3">
+            <div class="slider-scale" aria-hidden="true"><span>淡麗・軽快</span><span>濃醇・芳醇</span></div>
+          </div>
+        </div>
+
+        <fieldset class="rating">
+          <legend>総合評価</legend>
+          <div class="stars" id="stars"></div>
+        </fieldset>
+
+        <div class="field">
+          <label for="memo">テイスティングメモ</label>
+          <textarea id="memo" rows="2" maxlength="140" placeholder="例：フルーティーな吟醸香、冷酒が合う"></textarea>
+        </div>
+
+        <p class="form-message" id="form-message" role="alert"></p>
+        <button type="submit" class="submit-button">記録を追加する</button>
+      </form>
+    </section>
+
+    <section class="collection" aria-labelledby="collection-title">
+      <div class="section-heading">
+        <h2 id="collection-title" class="label-en">COLLECTION</h2>
+        <span class="section-sub" id="count" aria-live="polite"></span>
+      </div>
+
+      <div class="filter-bar">
+        <label class="filter">
+          <span class="label-en">SORT</span>
+          <select id="sort" aria-label="並び替え">
+            <option value="newest">新しい順</option>
+            <option value="rating">評価が高い順</option>
+          </select>
+        </label>
+        <label class="filter">
+          <span class="label-en">TYPE</span>
+          <select id="filter-type" aria-label="タイプ別絞り込み">
+            <option value="">すべてのタイプ</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="card-list" id="card-list"></div>
+      <p class="empty" id="empty" hidden></p>
+    </section>
+
+    <footer class="label-en">SAKE TASTING LOG · 記録はこのブラウザ内に保存されます</footer>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
