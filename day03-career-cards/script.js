@@ -6,6 +6,7 @@
   const DRAFT_KEY = "career-cards:draft:v1";
   const DEFAULT_NAME = "My Profile";
   const MAX_CARD_KEYWORDS = 5;
+  const CARD_HEADER = "わたしの強み図鑑 2026";
 
   const ATTRIBUTES = {
     vision: "発想・未来志向",
@@ -528,8 +529,8 @@
     ctx.textBaseline = "alphabetic";
     ctx.textAlign = "left";
     ctx.fillStyle = "#FFFFFF";
-    ctx.font = `800 28px ${FONT_EN}`;
-    drawSpaced(ctx, "CAREER ARCHETYPE 2026", 80, 112, 6);
+    ctx.font = `700 30px ${FONT_JA}`;
+    drawSpaced(ctx, CARD_HEADER, 80, 112, 6);
     ctx.fillRect(80, 140, 72, 4);
 
     fitFont(ctx, name, 700, 54, FONT_EN, 560);
@@ -577,7 +578,7 @@
     const result = diagnose(record.answers);
     if (!result || !document.fonts) return;
     const text = displayName(record) + result.name + result.catchCopy + result.en +
-      topKeywords(record.answers, result).join("") + "CAREER ARCHETYPE 2026";
+      topKeywords(record.answers, result).join("") + CARD_HEADER;
     try {
       await Promise.all([
         ...[500, 700, 900].map((w) => document.fonts.load(`${w} 40px "Noto Sans JP"`, text)),
@@ -602,7 +603,7 @@
     const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
     const link = el("a");
     link.href = canvas.toDataURL("image/png");
-    link.download = `career-archetype-${stamp}.png`;
+    link.download = `tsuyomi-zukan-${stamp}.png`;
     document.body.append(link);
     link.click();
     link.remove();

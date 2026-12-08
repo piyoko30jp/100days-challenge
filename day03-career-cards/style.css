@@ -44,7 +44,7 @@ p {
 }
 
 .page {
-  width: min(100% - 32px, 680px);
+  width: min(100% - 32px, 540px);
   margin: 0 auto;
   padding: 40px 0;
 }
@@ -154,15 +154,15 @@ h2[tabindex="-1"]:focus {
 /* ---------- トップ ---------- */
 
 .hero {
-  padding: 24px 0 56px;
+  padding: 24px 0 48px;
+  text-align: center;
 }
 
 h1 {
-  font-family: var(--font-en);
-  font-size: clamp(28px, 8vw, 46px);
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  line-height: 1.2;
+  font-size: clamp(40px, 12vw, 56px);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  line-height: 1.35;
 }
 
 .hero-sub {
@@ -173,15 +173,20 @@ h1 {
 }
 
 .hero-text {
-  max-width: 34em;
-  margin: 14px 0 28px;
+  max-width: 26em;
+  margin: 18px auto 28px;
+  text-wrap: balance;
   color: var(--muted);
   font-size: 14px;
 }
 
+.hero .button {
+  width: min(100%, 300px);
+}
+
 .hero .link-button {
   display: block;
-  margin-top: 12px;
+  margin: 12px auto 0;
 }
 
 .section-heading {
@@ -312,7 +317,7 @@ h1 {
 }
 
 .question-card {
-  padding: 36px;
+  padding: 32px;
 }
 
 .question-card.enter-next {
@@ -360,13 +365,16 @@ h1 {
   gap: 8px;
 }
 
+/* キーワードは2列（広い画面は4列）にそろえて、横に間延びしないようにする */
 .chips {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
   margin-bottom: 28px;
 }
 
 .chip {
-  min-height: 38px;
-  padding: 0 16px;
+  min-height: 46px;
+  padding: 0 4px;
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--ink);
@@ -454,9 +462,9 @@ textarea::placeholder {
 
 canvas {
   display: block;
-  width: 100%;
+  width: min(100%, 70vh);
   height: auto;
-  margin-bottom: 24px;
+  margin: 0 auto 24px;
   border-radius: 12px;
 }
 
@@ -635,5 +643,11 @@ footer {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+@media (min-width: 521px) {
+  .chips {
+    grid-template-columns: repeat(4, 1fr);
   }
 }
