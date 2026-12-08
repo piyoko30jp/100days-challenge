@@ -203,9 +203,18 @@ h1 {
   font-size: 16px;
 }
 
+/* 履歴は横長の帯にせず、縦型の小さなカードを中央に並べる */
+.history .section-heading {
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 0;
+}
+
 .history-list {
-  display: grid;
-  gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -213,21 +222,22 @@ h1 {
 
 .history-item {
   display: flex;
+  width: min(100%, 260px);
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px 6px 6px;
+  padding: 8px 8px 10px;
 }
 
 .history-open {
-  min-width: 0;
+  width: 100%;
   flex: 1;
-  padding: 14px 16px;
+  padding: 18px 12px 10px;
   border: 0;
   border-radius: 14px;
   color: inherit;
   background: none;
   font: inherit;
-  text-align: left;
+  text-align: center;
   cursor: pointer;
 }
 
@@ -237,25 +247,28 @@ h1 {
 
 .history-date {
   display: block;
+  color: var(--muted);
   font-family: var(--font-en);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.08em;
 }
 
 .history-title {
   display: block;
+  margin: 8px 0 6px;
   font-size: 15px;
   font-weight: 700;
 }
 
 .history-keywords {
-  display: block;
+  display: -webkit-box;
   overflow: hidden;
   color: var(--muted);
   font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .delete-button {
@@ -276,7 +289,9 @@ h1 {
 }
 
 .empty {
-  padding: 36px 20px;
+  width: min(100%, 300px);
+  margin: 0 auto;
+  padding: 36px 24px;
   border: 1px dashed #CBD5E1;
   border-radius: var(--radius);
   color: var(--muted);
