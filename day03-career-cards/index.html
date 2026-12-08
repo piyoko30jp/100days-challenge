@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F5F7FA">
+  <meta name="description" content="6つの問いに答えて、自分の強みや価値観を言葉にするキャリアの棚卸しカード。">
+  <title>CAREER DISCOVERY CARDS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="page">
+    <a class="back-link label-en" href="../index.html">← ALL WORKS</a>
+
+    <!-- トップ画面 -->
+    <section class="view" id="home-view">
+      <header class="hero">
+        <p class="eyebrow label-en">DAY 03 · SELF DISCOVERY WORKBOOK</p>
+        <h1>CAREER<br>DISCOVERY CARDS</h1>
+        <p class="hero-sub">キャリアの棚卸し・強み発掘カード</p>
+        <p class="hero-text">6枚の問いかけカードに答えて、自分の強みや大切にしたいことを言葉にしてみましょう。全部埋めなくても大丈夫です。</p>
+        <button type="button" class="button button-primary" id="start-button">棚卸しをはじめる</button>
+        <button type="button" class="link-button" id="restart-button" hidden>入力中の内容を消して最初から</button>
+      </header>
+
+      <section class="history" aria-labelledby="history-title">
+        <div class="section-heading">
+          <h2 id="history-title">過去の棚卸し履歴</h2>
+          <span class="label-en muted">HISTORY</span>
+        </div>
+        <ul class="history-list" id="history-list"></ul>
+        <p class="empty" id="history-empty">まだ履歴はありません。結果シートを作成すると、ここに保存されます。</p>
+      </section>
+    </section>
+
+    <!-- 質問カード -->
+    <section class="view" id="wizard-view" hidden>
+      <div class="progress-head">
+        <span class="step-label label-en" id="step-label" aria-live="polite">STEP 1 / 6</span>
+        <button type="button" class="link-button" id="quit-button">トップへ戻る</button>
+      </div>
+      <div class="progress" id="progress" role="progressbar" aria-label="進み具合" aria-valuemin="1" aria-valuemax="6" aria-valuenow="1">
+        <span class="progress-fill" id="progress-fill"></span>
+      </div>
+
+      <article class="card question-card" id="question-card">
+        <p class="theme label-ja" id="question-theme"></p>
+        <h2 class="question" id="question-title" tabindex="-1"></h2>
+
+        <p class="field-label" id="chips-label">ヒントになる強みキーワード<span class="muted">（複数選べます）</span></p>
+        <div class="chips" id="chips" role="group" aria-labelledby="chips-label"></div>
+
+        <label class="field-label" for="answer">具体的なエピソード</label>
+        <textarea id="answer" rows="6" maxlength="1000"></textarea>
+      </article>
+
+      <p class="form-message" id="form-message" role="alert"></p>
+      <div class="wizard-nav">
+        <button type="button" class="button button-ghost" id="prev-button">前へ戻る</button>
+        <button type="button" class="button button-primary" id="next-button">次のカードへ</button>
+      </div>
+    </section>
+
+    <!-- サマリーシート -->
+    <section class="view" id="summary-view" hidden>
+      <header class="summary-header">
+        <p class="eyebrow label-en">DISCOVERY SUMMARY</p>
+        <h2 id="summary-title" tabindex="-1">強み発見サマリーシート</h2>
+        <p class="muted" id="summary-date"></p>
+      </header>
+
+      <section class="card keyword-card" aria-labelledby="keyword-title">
+        <h3 id="keyword-title">あなたの強みキーワード</h3>
+        <div class="badges" id="summary-badges"></div>
+      </section>
+
+      <div class="report" id="report"></div>
+
+      <div class="summary-actions">
+        <button type="button" class="button button-primary" id="copy-button">テキストをコピー</button>
+        <button type="button" class="button button-ghost" id="home-button">トップへ戻る</button>
+      </div>
+    </section>
+
+    <footer class="label-en">記録はこのブラウザ内だけに保存されます</footer>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>

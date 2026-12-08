@@ -1,0 +1,539 @@
+:root {
+  color-scheme: light;
+  --bg: #F5F7FA;
+  --card: #FFFFFF;
+  --line: #E2E8F0;
+  --ink: #0F172A;
+  --muted: #64748B;
+  --indigo: #3730A3;
+  --teal: #0D9488;
+  --radius: 20px;
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 18px 40px -16px rgba(15, 23, 42, 0.14);
+  --font-en: "Plus Jakarta Sans", "Noto Sans JP", sans-serif;
+  --font-ja: "Noto Sans JP", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  margin: 0;
+  color: var(--ink);
+  background: var(--bg);
+  font-family: var(--font-ja);
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* カードが横からスライドするときに、横スクロールが出ないようにする */
+html {
+  overflow-x: hidden;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+.page {
+  width: min(100% - 32px, 680px);
+  margin: 0 auto;
+  padding: 40px 0;
+}
+
+.label-en {
+  font-family: var(--font-en);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.back-link {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  color: var(--ink);
+}
+
+.view {
+  padding-top: 40px;
+}
+
+.eyebrow {
+  margin-bottom: 14px;
+  color: var(--teal);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+/* ---------- ボタン ---------- */
+
+.button {
+  min-height: 52px;
+  padding: 0 28px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.button-primary {
+  color: #FFFFFF;
+  background: var(--ink);
+}
+
+.button-primary:hover {
+  background: var(--indigo);
+}
+
+.button-ghost {
+  color: var(--ink);
+  border-color: var(--line);
+  background: var(--card);
+}
+
+.button-ghost:hover {
+  border-color: #94A3B8;
+}
+
+.link-button {
+  padding: 6px 0;
+  border: 0;
+  color: var(--muted);
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  color: var(--ink);
+}
+
+button:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
+}
+
+h2[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* ---------- トップ ---------- */
+
+.hero {
+  padding: 24px 0 56px;
+}
+
+h1 {
+  font-family: var(--font-en);
+  font-size: clamp(28px, 8vw, 46px);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+}
+
+.hero-sub {
+  margin-top: 14px;
+  color: var(--indigo);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.hero-text {
+  max-width: 34em;
+  margin: 14px 0 28px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.hero .link-button {
+  display: block;
+  margin-top: 12px;
+}
+
+.section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 28px;
+  margin-bottom: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.section-heading h2 {
+  font-size: 16px;
+}
+
+.history-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 6px;
+}
+
+.history-open {
+  min-width: 0;
+  flex: 1;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 14px;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.history-open:hover {
+  background: var(--bg);
+}
+
+.history-date {
+  display: block;
+  font-family: var(--font-en);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.history-keywords {
+  display: block;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delete-button {
+  flex: none;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  color: #94A3B8;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.delete-button:hover {
+  color: #B42318;
+  background: #FEF3F2;
+}
+
+.empty {
+  padding: 36px 20px;
+  border: 1px dashed #CBD5E1;
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* ---------- 質問カード ---------- */
+
+.progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.step-label {
+  color: var(--indigo);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.progress {
+  height: 4px;
+  margin-bottom: 24px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.progress-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--indigo), var(--teal));
+  transition: width 420ms ease;
+}
+
+.question-card {
+  padding: 36px;
+}
+
+.question-card.enter-next {
+  animation: enter-next 360ms ease both;
+}
+
+.question-card.enter-prev {
+  animation: enter-prev 360ms ease both;
+}
+
+@keyframes enter-next {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes enter-prev {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: none; }
+}
+
+.theme {
+  color: var(--teal);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.question {
+  margin: 8px 0 28px;
+  font-size: clamp(19px, 4.6vw, 23px);
+  line-height: 1.65;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.chips,
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chips {
+  margin-bottom: 28px;
+}
+
+.chip {
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--card);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.chip:hover {
+  border-color: var(--indigo);
+}
+
+.chip[aria-pressed="true"] {
+  color: #FFFFFF;
+  border-color: var(--indigo);
+  background: var(--indigo);
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--card);
+  font: inherit;
+  font-size: 16px; /* 16px未満だとiPhoneで入力時に拡大される */
+  resize: vertical;
+}
+
+textarea::placeholder {
+  color: #94A3B8;
+}
+
+.form-message {
+  min-height: 1.7em;
+  margin: 10px 0 4px;
+  color: #B42318;
+  font-size: 13px;
+  text-align: center;
+}
+
+.wizard-nav {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 12px;
+}
+
+/* ---------- サマリー ---------- */
+
+.summary-header {
+  margin-bottom: 28px;
+}
+
+.summary-header h2 {
+  font-size: clamp(22px, 5.5vw, 28px);
+}
+
+.keyword-card {
+  padding: 28px 32px;
+  margin-bottom: 16px;
+  border-top: 4px solid var(--teal);
+}
+
+.keyword-card h3 {
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+
+.badge {
+  padding: 4px 14px;
+  border-radius: 999px;
+  color: var(--indigo);
+  background: rgba(55, 48, 163, 0.08);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.report {
+  display: grid;
+  gap: 16px;
+}
+
+.report-item {
+  padding: 26px 32px;
+  overflow-wrap: anywhere;
+}
+
+.report-item h3 {
+  margin: 4px 0 14px;
+  font-size: 15px;
+}
+
+.report-tags {
+  margin-bottom: 10px;
+}
+
+.report-tags .badge {
+  color: var(--teal);
+  background: rgba(13, 148, 136, 0.1);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.report-answer {
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+
+.summary-actions {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+/* ---------- その他 ---------- */
+
+footer {
+  padding-top: 56px;
+  color: #94A3B8;
+  font-size: 10px;
+  text-align: center;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  padding: 10px 22px;
+  border-radius: 999px;
+  color: #FFFFFF;
+  background: var(--ink);
+  font-size: 13px;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 12px);
+  transition: opacity 220ms ease, transform 220ms ease, visibility 220ms;
+}
+
+.toast.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+@media (max-width: 520px) {
+  .question-card {
+    padding: 26px 20px;
+  }
+
+  .keyword-card,
+  .report-item {
+    padding: 22px 20px;
+  }
+
+  .summary-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .button {
+    padding: 0 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
