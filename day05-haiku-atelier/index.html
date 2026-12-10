@@ -9,20 +9,23 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500;1,600&family=Noto+Sans+JP:wght@400;500;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Shippori+Mincho:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="style.css?v=1">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <div class="blob blob-a" aria-hidden="true"></div>
   <div class="blob blob-b" aria-hidden="true"></div>
 
   <main class="page">
-    <a class="back-link label" href="../index.html">← All works</a>
+    <div class="topbar">
+      <a class="back-link label" href="../index.html">← All works</a>
+      <button type="button" class="sound-toggle label" id="sound-toggle" aria-pressed="true">Sound <b>ON</b></button>
+    </div>
 
     <header class="masthead">
       <p class="issue label">No.05 — The Lookbook Issue</p>
       <h1>HAIKU<br><em>Atelier</em></h1>
       <p class="lede">俳句・フォト情景評価＆カード生成</p>
-      <p class="intro">一句を詠み、季節と光を選ぶと、その情景がフィルム写真のような一枚になります。</p>
+      <p class="intro">一句を詠み、季節と光を選ぶと、ランク認定とフィルム写真のようなアートカードが仕上がります。</p>
     </header>
 
     <form class="glass panel" id="haiku-form" novalidate>
@@ -72,30 +75,37 @@
       </fieldset>
 
       <p class="form-message" id="form-message" role="alert"></p>
-      <button type="submit" class="cta" id="create-button"><span>Create Art Card</span><small>情景を生成＆評価</small></button>
+      <button type="submit" class="cta" id="create-button"><span>Judge &amp; Create</span><small>査定＆アートカード生成</small></button>
     </form>
 
     <section class="result" id="result" aria-labelledby="result-title" hidden>
-      <p class="section-label label" id="result-title"><span>02</span> Developed</p>
-
-      <figure class="photo-card">
-        <canvas id="card-canvas" width="1080" height="1350" role="img"></canvas>
-      </figure>
-      <button type="button" class="cta cta-dark" id="save-button"><span>Save Card (PNG)</span><small>画像を保存する</small></button>
+      <p class="section-label label" id="result-title"><span>02</span> Verdict</p>
 
       <div class="glass panel score-panel">
-        <p class="section-label label"><span>03</span> Poetic Score</p>
-        <div class="score-head">
-          <p class="score-total"><span id="score-total">4.6</span><small>/ 5.0</small></p>
-          <p class="score-tier" id="score-tier"></p>
+        <div class="rank-wrap">
+          <div class="rank-badge" id="rank-badge" role="img" aria-live="polite">
+            <span class="rank-en" id="rank-en"></span>
+            <span class="rank-ja" id="rank-ja"></span>
+            <span class="rank-pts"><b id="rank-pts">0</b><small>/ 100 pts</small></span>
+          </div>
         </div>
         <canvas id="radar-canvas" width="900" height="900" role="img"></canvas>
         <ul class="axis-list" id="axis-list"></ul>
         <div class="critique">
           <p class="critique-head" id="critique-head"></p>
           <p id="critique-body"></p>
+          <div class="advice">
+            <p class="label">One-point advice <span>ワンポイント推敲アドバイス</span></p>
+            <p id="critique-advice"></p>
+          </div>
         </div>
       </div>
+
+      <p class="section-label label card-label"><span>03</span> Art Card</p>
+      <figure class="photo-card">
+        <canvas id="card-canvas" width="1080" height="1350" role="img"></canvas>
+      </figure>
+      <button type="button" class="cta cta-dark" id="save-button"><span>Save Card (PNG)</span><small>画像を保存する</small></button>
     </section>
 
     <section class="lookbook" aria-labelledby="lookbook-title">
@@ -107,6 +117,15 @@
     <footer class="label">Haiku Atelier — Day 05 · 作品はこのブラウザ内だけに保存されます</footer>
   </main>
 
-  <script src="script.js?v=1"></script>
+  <div class="judge" id="judge" hidden aria-live="polite">
+    <div class="judge-inner">
+      <p class="label">Judging your haiku...</p>
+      <p class="judge-ja">査定中</p>
+      <p class="judge-count" id="judge-count">00</p>
+      <div class="judge-bar"><span></span></div>
+    </div>
+  </div>
+
+  <script src="script.js?v=2"></script>
 </body>
 </html>

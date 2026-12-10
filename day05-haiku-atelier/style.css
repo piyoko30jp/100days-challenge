@@ -6,7 +6,7 @@
   --rose: #E11D48;
   --rose-soft: #F43F5E;
   --violet: #7C3AED;
-  --glass: rgba(255, 255, 255, 0.82);
+  --glass: rgba(255, 255, 255, 0.85);
   --glass-line: rgba(255, 255, 255, 0.9);
   --shadow: 0 1px 2px rgba(24, 24, 27, 0.04), 0 24px 60px -20px rgba(76, 52, 120, 0.22);
   --font-serif: "Cormorant Garamond", "Shippori Mincho", serif;
@@ -357,36 +357,11 @@ a:focus-visible {
 }
 
 .score-panel {
-  margin-top: 56px;
+  margin-top: 0;
 }
 
-.score-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.score-total {
-  font-family: var(--font-serif);
-  font-size: 76px;
-  font-weight: 500;
-  line-height: 1;
-}
-
-.score-total small {
-  margin-left: 8px;
-  color: var(--muted);
-  font-size: 22px;
-  font-style: italic;
-}
-
-.score-tier {
-  color: var(--rose);
-  font-family: var(--font-serif);
-  font-size: 22px;
-  font-style: italic;
-  font-weight: 500;
+.card-label {
+  margin-top: 64px;
 }
 
 #radar-canvas {
@@ -571,4 +546,219 @@ footer {
   * {
     transition: none !important;
   }
+}
+
+/* ---------- サウンド・査定演出 ---------- */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sound-toggle {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(24, 24, 27, 0.2);
+  border-radius: 999px;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+}
+
+.sound-toggle b {
+  margin-left: 4px;
+  color: var(--rose);
+}
+
+.sound-toggle[aria-pressed="false"] b {
+  color: var(--muted);
+}
+
+.judge {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: rgba(24, 24, 27, 0.82);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #FFFFFF;
+  text-align: center;
+  animation: judge-in 240ms ease both;
+}
+
+.judge.is-leaving {
+  animation: judge-out 380ms ease both;
+}
+
+.judge-ja {
+  margin-top: 6px;
+  font-size: 14px;
+  letter-spacing: 0.4em;
+}
+
+.judge-count {
+  margin-top: 8px;
+  font-family: var(--font-serif);
+  font-size: clamp(110px, 34vw, 190px);
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.judge-bar {
+  width: 200px;
+  height: 2px;
+  margin: 18px auto 0;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.judge-bar span {
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--rose-soft), var(--violet));
+  animation: judge-bar 900ms ease-in-out infinite;
+}
+
+@keyframes judge-in {
+  from { opacity: 0; }
+}
+
+@keyframes judge-out {
+  to { opacity: 0; }
+}
+
+@keyframes judge-bar {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(350%); }
+}
+
+/* ---------- ランクバッジ ---------- */
+
+.rank-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 6px 0 18px;
+}
+
+.rank-badge {
+  display: flex;
+  width: min(100%, 360px);
+  flex-direction: column;
+  align-items: center;
+  padding: 26px 20px 22px;
+  border: 2px solid var(--badge-line);
+  border-radius: 24px;
+  color: var(--badge-ink);
+  background: var(--badge-bg);
+  box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.7), 0 0 0 7px var(--badge-line), 0 26px 50px -22px var(--badge-glow);
+  text-align: center;
+}
+
+.rank-badge.stamp {
+  animation: stamp 620ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+@keyframes stamp {
+  0% { opacity: 0; transform: scale(3) rotate(-14deg); }
+  55% { opacity: 1; transform: scale(0.94) rotate(-3deg); }
+  75% { transform: scale(1.04) rotate(-1deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-2deg); }
+}
+
+.rank-badge { transform: rotate(-2deg); }
+
+.rank-en {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+}
+
+.rank-ja {
+  margin-top: 8px;
+  font-size: clamp(26px, 8vw, 34px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.rank-pts {
+  margin-top: 8px;
+}
+
+.rank-pts b {
+  font-family: var(--font-serif);
+  font-size: 72px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.rank-pts small {
+  margin-left: 6px;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-style: italic;
+  opacity: 0.8;
+}
+
+.rank-master {
+  --badge-ink: #FFFFFF;
+  --badge-line: #D97706;
+  --badge-bg: linear-gradient(135deg, #D97706 0%, #E11D48 100%);
+  --badge-glow: rgba(217, 119, 6, 0.7);
+}
+
+.rank-talent {
+  --badge-ink: #FFFFFF;
+  --badge-line: #7C3AED;
+  --badge-bg: linear-gradient(135deg, #E11D48 0%, #7C3AED 100%);
+  --badge-glow: rgba(124, 58, 237, 0.6);
+}
+
+.rank-ordinary {
+  --badge-ink: #FFFFFF;
+  --badge-line: #475569;
+  --badge-bg: linear-gradient(135deg, #64748B 0%, #334155 100%);
+  --badge-glow: rgba(51, 65, 85, 0.55);
+}
+
+.rank-polish {
+  --badge-ink: #18181B;
+  --badge-line: #18181B;
+  --badge-bg: linear-gradient(135deg, #FFFFFF 0%, #E4E4E7 100%);
+  --badge-glow: rgba(24, 24, 27, 0.4);
+}
+
+.advice {
+  margin-top: 20px;
+  padding: 16px 18px;
+  border-left: 3px solid var(--rose);
+  border-radius: 0 12px 12px 0;
+  background: rgba(225, 29, 72, 0.06);
+}
+
+.advice .label {
+  margin-bottom: 4px;
+  color: var(--rose);
+}
+
+.advice .label span {
+  margin-left: 8px;
+  color: var(--muted);
+  font-family: var(--font-ja);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.advice p:last-child {
+  font-size: 14px;
+  font-weight: 500;
 }

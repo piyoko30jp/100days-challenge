@@ -1,8 +1,9 @@
 (() => {
   "use strict";
 
-  const STORAGE_KEY = "haiku-atelier:lookbook:v1";
+  const STORAGE_KEY = "haiku-atelier:lookbook:v2";
   const MAX_ENTRIES = 24;
+  const SOUND_KEY = "haiku-atelier:sound:v1";
   const PHOTO_W = 984;
   const PHOTO_H = 1116;
   const CARD_W = 1080;
@@ -124,7 +125,7 @@
   }
 
   const jitter = (text, key, amount) => (((hashString(text + key) % 1000) / 1000) - 0.5) * 2 * amount;
-  const clampScore = (x) => Math.round(Math.min(5, Math.max(3.8, x)) * 10) / 10;
+  const clampScore = (x) => Math.round(Math.min(20, Math.max(2, ((x - 3.3) / 1.5) * 20)));
   const countHits = (text, words) => words.filter((w) => text.includes(w)).length;
 
   function evaluate(lines, spec) {
@@ -170,6 +171,10 @@
     originality += (text.match(/[一-鿿]/g) || []).length > 5 ? 0.1 : 0;
     originality += jitter(key, "o", 0.18);
 
+    // 情景も季語も見当たらない句は、情景・季節感を厳しめに見る
+    const bare = imageryHits === 0 && own === 0;
+    if (bare) { imagery -= 0.3; seasonality -= 0.3; }
+
     const scores = {
       imagery: clampScore(imagery),
       resonance: clampScore(resonance),
@@ -177,8 +182,8 @@
       seasonality: clampScore(seasonality),
       originality: clampScore(originality),
     };
-    const total = Math.round((Object.values(scores).reduce((a, b) => a + b, 0) / 5) * 10) / 10;
-    return { scores, total, counts };
+    const total = Object.values(scores).reduce((a, b) => a + b, 0);
+    return { scores, total, counts, deviation };
   }
 
   const AXES = [
@@ -189,19 +194,34 @@
     { key: "originality", en: "Originality", ja: "独創性・視点" },
   ];
 
-  const STRONG = {
-    imagery: ["Vivid, almost visible.", "言葉の向こうに、ピントの合った風景がくっきりと立ち上がります。"],
-    resonance: ["Lingering after the last word.", "読み終えたあとに、静かな余白がやさしく残ります。"],
-    rhythm: ["A clean, musical cadence.", "声に出したくなる、心地よい拍の運びです。"],
-    seasonality: ["Unmistakably of the season.", "季節の空気が、一句の隅々まで行き渡っています。"],
-    originality: ["A fresh point of view.", "誰にも似ていない、あなただけの視点が光っています。"],
+  const RANKS = {
+    master: { key: "master", ja: "才能アリ・特待生級", en: "TALENTED / MASTERPIECE", short: "特待生級" },
+    talent: { key: "talent", ja: "才能アリ", en: "TALENTED", short: "才能アリ" },
+    ordinary: { key: "ordinary", ja: "凡人", en: "ORDINARY", short: "凡人" },
+    polish: { key: "polish", ja: "才能ナシ", en: "NEEDS POLISH", short: "才能ナシ" },
   };
-  const WEAK = {
-    imagery: "次は色や光の言葉をひとつ足すと、写真のピントがさらに合うはずです。",
-    resonance: "結びを名詞で止めると、余韻がもう一段深まります。",
-    rhythm: "五・七・五に整えると、響きがすっと通ります。",
-    seasonality: "季語をひとつ添えると、季節の香りが際立ちます。",
-    originality: "ありふれた言葉をひとつ、あなただけの言葉に置き換えてみましょう。",
+  const rankOf = (total) => (total >= 85 ? RANKS.master : total >= 70 ? RANKS.talent : total >= 50 ? RANKS.ordinary : RANKS.polish);
+
+  const STRONG = {
+    imagery: "言葉の向こうに、ピントの合った風景がくっきりと立ち上がります。",
+    resonance: "読み終えたあとに、静かな余白がやさしく残ります。",
+    rhythm: "声に出したくなる、心地よい調べの運びです。",
+    seasonality: "季節の空気が、一句の隅々まで行き渡っています。",
+    originality: "誰にも似ていない、あなただけの視点が光っています。",
+  };
+  const WEAK_NOTE = {
+    imagery: "情景の輪郭がややぼんやりしています。",
+    resonance: "余韻がもう一歩、深まる余地があります。",
+    rhythm: "調べにまだ引っかかりがあります。",
+    seasonality: "季節の気配が薄めです。",
+    originality: "どこかで見た景色に寄っています。",
+  };
+  const ADVICE = {
+    imagery: "色・光・形のどれかひとつを、具体的な名詞で足してみてください。「きれいな」「美しい」を、見えるものに置き換えるのがコツです。",
+    resonance: "結びを名詞で止める（体言止め）か、切れ字「や・かな」をひとつ入れると、余韻が一気に深まります。",
+    rhythm: "指を折って五・七・五に整えましょう。字余りがあるなら、助詞をひとつ削るだけで調べがすっと通ります。",
+    seasonality: "季語をひとつ据えましょう。季語を入れるだけで、一句の空気が季節ごと立ち上がります。",
+    originality: "ありふれた言葉をひとつ、あなただけが見た細部に置き換えてみてください。視点が変わると句が化けます。",
   };
   const LIGHT_NOTE = {
     mist: "ほのかに霞む朝の光が、言葉の輪郭をやわらかくにじませました。",
@@ -209,17 +229,34 @@
     golden: "黄金色の光が、一句の余韻をドラマチックに照らしました。",
     moon: "蒼い月明かりが、言葉の静けさをいっそう深めています。",
   };
+  const OPENING = {
+    master: "お見事です。文句なしの特待生級。素材も取り合わせも、思わず唸らされました。",
+    talent: "才能アリです。感性がきちんと言葉になっています。ただし、まだ伸びしろが見えるのが惜しいところ。",
+    ordinary: "悪くはありません。ただ、このままでは「よくある句」に埋もれてしまいます。",
+    polish: "厳しいことを言います。いまは才能ナシ判定です。でも、直せるところがはっきり見えている句でもあります。",
+  };
+  const CLOSING = {
+    master: "この調子で、次は季語の「ずらし」にも挑戦してみてください。",
+    talent: "ここを直せば、特待生級に化けます！",
+    ordinary: "ここを直せば、一気に才能アリに化けます！",
+    polish: "ここを直すだけで、見違えるほど良くなります。諦めないで！",
+  };
 
   function critique(result, spec) {
+    const rank = rankOf(result.total);
     const ranked = AXES.map((a) => a.key).sort((a, b) => result.scores[b] - result.scores[a]);
     const best = ranked[0];
     const weakest = ranked[ranked.length - 1];
-    const tier = result.total >= 4.7 ? "Editor's Pick" : result.total >= 4.4 ? "Highly Poetic" : "Rising Poet";
     const scene = `${SEASONS[spec.season].ja}の${LIGHTS[spec.light].ja}、${SUBJECTS[spec.subject].ja}。`;
+    const counts = result.counts;
+    const meter = result.deviation === 0 ? "五七五の定型もぴたりです。" : `拍数は ${counts.join("・")}（目安）で、定型から少しずれています。`;
+    const advice = `${ADVICE[weakest]}${weakest === "rhythm" ? "" : ""}${CLOSING[rank.key]}`;
     return {
-      tier,
-      head: STRONG[best][0],
-      body: `${STRONG[best][1]}${scene}${LIGHT_NOTE[spec.light]}${best === weakest ? "" : WEAK[weakest]}`,
+      head: rank.key === "master" ? "A rare, luminous haiku." : rank.key === "talent" ? "Real talent, still developing." : rank.key === "ordinary" ? "Pleasant, but ordinary." : "Raw material, ready to be polished.",
+      body: `${OPENING[rank.key]}${STRONG[best]}${scene}${LIGHT_NOTE[spec.light]}${meter}`,
+      weak: best === weakest ? "" : WEAK_NOTE[weakest],
+      advice,
+      weakest,
     };
   }
 
@@ -1421,16 +1458,25 @@
 
     const stampX = 48;
     const stampY = baseY + 36;
+    const rank = RANKS[entry.rank] || rankOf(entry.total);
     ctx.strokeStyle = "#18181B";
     ctx.lineWidth = 2;
-    ctx.strokeRect(stampX, stampY, 470, 100);
-    ctx.font = `700 20px "Plus Jakarta Sans", sans-serif`;
-    spaced(ctx, "HAIKU ATELIER — NO.05", stampX + 22, stampY + 40, 3.2);
-    ctx.fillRect(stampX + 22, stampY + 54, 426, 1);
+    ctx.strokeRect(stampX, stampY, 640, 100);
+    ctx.fillStyle = "#18181B";
+    ctx.font = `700 19px "Plus Jakarta Sans", sans-serif`;
+    let tx = stampX + 22;
+    tx += spaced(ctx, "HAIKU ATELIER — RANK: ", tx, stampY + 40, 2.6) + 2.6 + 4;
+    ctx.fillStyle = entry.rank === "master" ? "#D97706" : "#18181B";
+    ctx.font = `700 21px "Noto Sans JP", sans-serif`;
+    tx += spaced(ctx, rank.ja, tx, stampY + 40, 1.5) + 12;
+    ctx.fillStyle = "#18181B";
+    ctx.font = `700 19px "Plus Jakarta Sans", sans-serif`;
+    spaced(ctx, `(${entry.total} PTS)`, tx, stampY + 40, 2.2);
+    ctx.fillRect(stampX + 22, stampY + 54, 596, 1);
     ctx.font = `italic 500 28px "Cormorant Garamond", serif`;
     const pen = entry.pen || "Anonymous Poet";
     let penText = pen;
-    while (ctx.measureText(`${penText} / ${SEASONS[entry.season].en}`).width > 420 && penText.length > 3) penText = penText.slice(0, -2);
+    while (ctx.measureText(`${penText} / ${SEASONS[entry.season].en}`).width > 560 && penText.length > 3) penText = penText.slice(0, -2);
     ctx.fillText(`${penText === pen ? pen : `${penText}…`} / ${SEASONS[entry.season].en}`, stampX + 22, stampY + 84);
 
     // バーコード風の細い線
@@ -1443,13 +1489,6 @@
     }
     ctx.font = `600 13px "Plus Jakarta Sans", sans-serif`;
     spaced(ctx, formatDate(entry.createdAt).toUpperCase(), 760, stampY + 96, 3);
-
-    ctx.font = `600 12px "Plus Jakarta Sans", sans-serif`;
-    spaced(ctx, "POETIC SCORE", 560, stampY + 22, 3);
-    ctx.font = `500 60px "Cormorant Garamond", serif`;
-    ctx.fillText(entry.total.toFixed(1), 560, stampY + 80);
-    ctx.font = `italic 500 24px "Cormorant Garamond", serif`;
-    ctx.fillText("/ 5.0", 560 + ctx.measureText(entry.total.toFixed(1)).width * 1.45 + 8, stampY + 80);
   }
 
   function formatDate(time) {
@@ -1468,8 +1507,8 @@
     const cx = S / 2;
     const cy = S / 2 + 6;
     const R = S * 0.31;
-    const min = 3;
-    const max = 5;
+    const min = 0;
+    const max = 20;
     const point = (i, value, extra = 0) => {
       const a = -Math.PI / 2 + (i * TAU) / 5;
       const r = ((value - min) / (max - min)) * R + extra;
@@ -1477,7 +1516,7 @@
     };
 
     // 目盛り
-    [3.5, 4, 4.5, 5].forEach((level, li) => {
+    [5, 10, 15, 20].forEach((level, li) => {
       ctx.beginPath();
       for (let i = 0; i < 5; i++) {
         const [x, y] = point(i, level);
@@ -1539,7 +1578,7 @@
       ctx.fillText(axis.en, lx, y - (i === 0 ? 16 : 4));
       ctx.fillStyle = "#71717A";
       ctx.font = `400 22px "Noto Sans JP", sans-serif`;
-      ctx.fillText(`${axis.ja}  ${scores[axis.key].toFixed(1)}`, lx, y + (i === 0 ? 14 : 24));
+      ctx.fillText(`${axis.ja}  ${scores[axis.key]}`, lx, y + (i === 0 ? 14 : 24));
     });
   }
 
@@ -1634,9 +1673,8 @@
       `${entry.pen || "Anonymous Poet"}の俳句「${entry.lines.join(" ")}」のアートカード。${SEASONS[entry.season].ja}、${LIGHTS[entry.light].ja}、${SUBJECTS[entry.subject].ja}。`);
 
     drawRadar(radarCanvas, entry.scores);
-    radarCanvas.setAttribute("aria-label", AXES.map((a) => `${a.en} ${entry.scores[a.key].toFixed(1)}`).join("、"));
-    $("score-total").textContent = entry.total.toFixed(1);
-    $("score-tier").textContent = entry.critique.tier;
+    radarCanvas.setAttribute("aria-label", AXES.map((a) => `${a.en} ${entry.scores[a.key]}点`).join("、"));
+    showRank(entry);
     $("axis-list").replaceChildren(...AXES.map((axis) => {
       const li = document.createElement("li");
       li.className = "axis";
@@ -1649,13 +1687,14 @@
       const score = document.createElement("span");
       score.className = "axis-score";
       const star = document.createElement("i");
-      star.textContent = "★";
-      score.append(star, entry.scores[axis.key].toFixed(1));
+      star.textContent = "◆";
+      score.append(star, `${entry.scores[axis.key]} / 20`);
       li.append(name, score);
       return li;
     }));
     $("critique-head").textContent = entry.critique.head;
-    $("critique-body").textContent = entry.critique.body;
+    $("critique-body").textContent = entry.critique.body + (entry.critique.weak || "");
+    $("critique-advice").textContent = entry.critique.advice;
 
     if (options.save) {
       entry.thumb = makeThumb(cardCanvas);
@@ -1663,6 +1702,154 @@
       renderArchive();
     }
     if (options.scroll) $("result").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // ---------- 効果音（Web Audio で合成） ----------
+
+  let soundOn = true;
+  try { soundOn = localStorage.getItem(SOUND_KEY) !== "off"; } catch (error) { /* 保存できなくても続行 */ }
+  let audio = null;
+
+  function syncSoundButton() {
+    const toggle = $("sound-toggle");
+    toggle.setAttribute("aria-pressed", String(soundOn));
+    toggle.querySelector("b").textContent = soundOn ? "ON" : "OFF";
+  }
+  syncSoundButton();
+  $("sound-toggle").addEventListener("click", () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch (error) { /* 無視 */ }
+    syncSoundButton();
+  });
+
+  function getAudio() {
+    if (!soundOn) return null;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!audio) audio = new Ctx();
+      if (audio.state === "suspended") audio.resume();
+      return audio;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function noiseBuffer(ac, seconds) {
+    const buffer = ac.createBuffer(1, Math.ceil(ac.sampleRate * seconds), ac.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    return buffer;
+  }
+
+  // タララララ…：間隔が詰まり、音が大きくなるスネアロール
+  function playRoll(ac, duration) {
+    const t0 = ac.currentTime + 0.03;
+    const noise = noiseBuffer(ac, 0.12);
+    let t = 0;
+    let i = 0;
+    while (t < duration) {
+      const k = t / duration;
+      const src = ac.createBufferSource();
+      src.buffer = noise;
+      const band = ac.createBiquadFilter();
+      band.type = "bandpass";
+      band.frequency.value = 1700 + (i % 2) * 500;
+      band.Q.value = 0.8;
+      const gain = ac.createGain();
+      const peak = 0.05 + 0.2 * k;
+      gain.gain.setValueAtTime(0.0001, t0 + t);
+      gain.gain.linearRampToValueAtTime(peak, t0 + t + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + t + 0.06);
+      src.connect(band).connect(gain).connect(ac.destination);
+      src.start(t0 + t);
+      src.stop(t0 + t + 0.08);
+      t += 0.095 - 0.062 * k;
+      i++;
+    }
+    const tom = ac.createOscillator();
+    const tg = ac.createGain();
+    tom.frequency.setValueAtTime(140, t0);
+    tom.frequency.exponentialRampToValueAtTime(70, t0 + 0.25);
+    tg.gain.setValueAtTime(0.35, t0);
+    tg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
+    tom.connect(tg).connect(ac.destination);
+    tom.start(t0);
+    tom.stop(t0 + 0.32);
+  }
+
+  // ジャーン！：シンバルとチャイム（ランクで音色を変える）
+  function playFinale(ac, rankKey) {
+    const t0 = ac.currentTime + 0.02;
+    const crash = ac.createBufferSource();
+    crash.buffer = noiseBuffer(ac, 2.2);
+    const high = ac.createBiquadFilter();
+    high.type = "highpass";
+    high.frequency.value = rankKey === "polish" ? 3000 : 5200;
+    const cg = ac.createGain();
+    cg.gain.setValueAtTime(rankKey === "polish" ? 0.18 : 0.34, t0);
+    cg.gain.exponentialRampToValueAtTime(0.0001, t0 + (rankKey === "master" ? 2.1 : 1.4));
+    crash.connect(high).connect(cg).connect(ac.destination);
+    crash.start(t0);
+
+    const notes = {
+      master: [523.25, 659.25, 783.99, 1046.5, 1318.5],
+      talent: [523.25, 659.25, 783.99, 1046.5],
+      ordinary: [392, 523.25, 659.25],
+      polish: [196, 146.83],
+    }[rankKey];
+    notes.forEach((freq, n) => {
+      const start = t0 + n * (rankKey === "polish" ? 0.12 : 0.07);
+      const osc = ac.createOscillator();
+      osc.type = rankKey === "polish" ? "triangle" : "sine";
+      osc.frequency.value = freq;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.linearRampToValueAtTime(rankKey === "polish" ? 0.22 : 0.16, start + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + 1.5);
+      osc.connect(g).connect(ac.destination);
+      osc.start(start);
+      osc.stop(start + 1.6);
+    });
+  }
+
+  function showRank(entry, animate = false) {
+    const rank = RANKS[entry.rank] || rankOf(entry.total);
+    const badge = $("rank-badge");
+    badge.className = `rank-badge rank-${rank.key}`;
+    badge.setAttribute("aria-label", `認定ランク ${rank.ja}、${entry.total}点`);
+    $("rank-en").textContent = rank.en;
+    $("rank-ja").textContent = rank.ja;
+    $("rank-pts").textContent = String(entry.total);
+    if (animate) {
+      void badge.offsetWidth;
+      badge.classList.add("stamp");
+    }
+  }
+
+  // ---------- 査定演出 ----------
+
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const JUDGE_MS = 1800;
+
+  async function judgeSequence(entry, ac) {
+    const count = $("judge-count");
+    if (ac) playRoll(ac, JUDGE_MS / 1000);
+    const start = performance.now();
+    await new Promise((resolve) => {
+      const timer = setInterval(() => {
+        const elapsed = performance.now() - start;
+        if (elapsed >= JUDGE_MS) {
+          clearInterval(timer);
+          resolve();
+          return;
+        }
+        const settle = elapsed > JUDGE_MS - 350;
+        count.textContent = String(settle ? entry.total : 10 + Math.floor(Math.random() * 90)).padStart(2, "0");
+      }, 45);
+    });
+    count.textContent = String(entry.total).padStart(2, "0");
+    if (ac) playFinale(ac, entry.rank);
   }
 
   form.addEventListener("submit", async (event) => {
@@ -1675,10 +1862,13 @@
       return;
     }
     busy = true;
+    const ac = getAudio();
     const button = $("create-button");
+    const judge = $("judge");
     button.disabled = true;
-    button.querySelector("span").textContent = "Developing…";
-    button.querySelector("small").textContent = "現像しています";
+    judge.classList.remove("is-leaving");
+    judge.hidden = false;
+    $("judge-count").textContent = "00";
     await nextFrame();
 
     try {
@@ -1694,17 +1884,23 @@
         ...spec,
         scores: evaluation.scores,
         total: evaluation.total,
+        rank: rankOf(evaluation.total).key,
         critique: critique(evaluation, spec),
       };
-      await show(entry, { save: true, scroll: true });
+      // 結果は演出の裏で先に仕上げておく
+      await show(entry, { save: true });
+      await judgeSequence(entry, ac);
+      $("result").scrollIntoView({ block: "start" });
+      showRank(entry, true);
+      judge.classList.add("is-leaving");
+      await wait(380);
     } catch (error) {
       message.textContent = "うまく描けませんでした。もう一度お試しください。";
       console.error(error);
     } finally {
+      judge.hidden = true;
       busy = false;
       button.disabled = false;
-      button.querySelector("span").textContent = "Create Art Card";
-      button.querySelector("small").textContent = "情景を生成＆評価";
     }
   });
 
@@ -1740,7 +1936,7 @@
       meta.textContent = entry.pen || "Anonymous Poet";
       const sub = document.createElement("span");
       sub.className = "look-sub";
-      sub.textContent = `${SEASONS[entry.season].en} · ★ ${entry.total.toFixed(1)}`;
+      sub.textContent = `${(RANKS[entry.rank] || rankOf(entry.total)).short} · ${entry.total} PTS`;
       open.append(img, meta, sub);
       open.addEventListener("click", () => {
         if (busy) return;
