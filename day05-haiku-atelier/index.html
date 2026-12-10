@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F4F2F7">
+  <meta name="description" content="一句を詠み、光と季節を選ぶと、その情景がフィルム写真のようなアートカードになる俳句アプリ。">
+  <title>HAIKU ATELIER</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500;1,600&family=Noto+Sans+JP:wght@400;500;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Shippori+Mincho:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <div class="blob blob-a" aria-hidden="true"></div>
+  <div class="blob blob-b" aria-hidden="true"></div>
+
+  <main class="page">
+    <a class="back-link label" href="../index.html">← All works</a>
+
+    <header class="masthead">
+      <p class="issue label">No.05 — The Lookbook Issue</p>
+      <h1>HAIKU<br><em>Atelier</em></h1>
+      <p class="lede">俳句・フォト情景評価＆カード生成</p>
+      <p class="intro">一句を詠み、季節と光を選ぶと、その情景がフィルム写真のような一枚になります。</p>
+    </header>
+
+    <form class="glass panel" id="haiku-form" novalidate>
+      <p class="section-label label"><span>01</span> Write</p>
+
+      <div class="field">
+        <label for="haiku">俳句<small>五・七・五。行を分けても、空白で区切っても大丈夫です</small></label>
+        <textarea id="haiku" rows="3" maxlength="60" placeholder="古池や&#10;蛙飛びこむ&#10;水の音" spellcheck="false"></textarea>
+        <p class="counter" id="counter" aria-live="polite"></p>
+      </div>
+
+      <div class="field">
+        <label for="pen">ペンネーム・署名<small>空欄なら Anonymous Poet</small></label>
+        <input type="text" id="pen" maxlength="24" placeholder="Anonymous Poet" autocomplete="off">
+      </div>
+
+      <fieldset class="field" data-group="season">
+        <legend>季節のムード <span class="label">Season</span></legend>
+        <div class="chips">
+          <button type="button" class="chip" data-value="spring" aria-pressed="true"><em>Spring</em> 春</button>
+          <button type="button" class="chip" data-value="summer" aria-pressed="false"><em>Summer</em> 夏</button>
+          <button type="button" class="chip" data-value="autumn" aria-pressed="false"><em>Autumn</em> 秋</button>
+          <button type="button" class="chip" data-value="winter" aria-pressed="false"><em>Winter</em> 冬</button>
+          <button type="button" class="chip" data-value="newyear" aria-pressed="false"><em>New Year</em> 新年</button>
+        </div>
+      </fieldset>
+
+      <fieldset class="field" data-group="light">
+        <legend>光と時間帯 <span class="label">Light</span></legend>
+        <div class="chips">
+          <button type="button" class="chip" data-value="mist" aria-pressed="true"><em>Morning Mist</em> 朝霧</button>
+          <button type="button" class="chip" data-value="sun" aria-pressed="false"><em>Sunlight</em> 木漏れ日</button>
+          <button type="button" class="chip" data-value="golden" aria-pressed="false"><em>Golden Hour</em> 夕暮れ</button>
+          <button type="button" class="chip" data-value="moon" aria-pressed="false"><em>Moonlight</em> 月夜</button>
+        </div>
+      </fieldset>
+
+      <fieldset class="field" data-group="subject">
+        <legend>シーンの主役 <span class="label">Subject</span></legend>
+        <div class="chips">
+          <button type="button" class="chip" data-value="mountains" aria-pressed="false"><em>Mountains</em> 山並み</button>
+          <button type="button" class="chip" data-value="water" aria-pressed="false"><em>Waterside</em> 水辺・海</button>
+          <button type="button" class="chip" data-value="botanical" aria-pressed="true"><em>Botanical</em> 花・木々</button>
+          <button type="button" class="chip" data-value="sky" aria-pressed="false"><em>Sky &amp; Clouds</em> 空・雲</button>
+          <button type="button" class="chip" data-value="garden" aria-pressed="false"><em>Garden</em> 静寂の庭</button>
+        </div>
+      </fieldset>
+
+      <p class="form-message" id="form-message" role="alert"></p>
+      <button type="submit" class="cta" id="create-button"><span>Create Art Card</span><small>情景を生成＆評価</small></button>
+    </form>
+
+    <section class="result" id="result" aria-labelledby="result-title" hidden>
+      <p class="section-label label" id="result-title"><span>02</span> Developed</p>
+
+      <figure class="photo-card">
+        <canvas id="card-canvas" width="1080" height="1350" role="img"></canvas>
+      </figure>
+      <button type="button" class="cta cta-dark" id="save-button"><span>Save Card (PNG)</span><small>画像を保存する</small></button>
+
+      <div class="glass panel score-panel">
+        <p class="section-label label"><span>03</span> Poetic Score</p>
+        <div class="score-head">
+          <p class="score-total"><span id="score-total">4.6</span><small>/ 5.0</small></p>
+          <p class="score-tier" id="score-tier"></p>
+        </div>
+        <canvas id="radar-canvas" width="900" height="900" role="img"></canvas>
+        <ul class="axis-list" id="axis-list"></ul>
+        <div class="critique">
+          <p class="critique-head" id="critique-head"></p>
+          <p id="critique-body"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="lookbook" aria-labelledby="lookbook-title">
+      <p class="section-label label" id="lookbook-title"><span>04</span> Lookbook</p>
+      <div class="archive" id="archive"></div>
+      <p class="empty" id="archive-empty">まだ作品はありません。最初の一句を詠んでみましょう。</p>
+    </section>
+
+    <footer class="label">Haiku Atelier — Day 05 · 作品はこのブラウザ内だけに保存されます</footer>
+  </main>
+
+  <script src="script.js?v=1"></script>
+</body>
+</html>
