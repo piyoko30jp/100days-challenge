@@ -951,6 +951,8 @@
   });
 
   // ---- 音声一覧
+  const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
   const voiceSelect = $('#voiceSelect');
   let voices = [];
@@ -996,7 +998,9 @@
     const best = voices.length ? voiceScore(voices[0]) : 0;
     let msg = '';
     if (!hasJa) msg = '日本語(ja-JP)の音声が見つかりませんでした。OSの設定で日本語音声を追加すると、より自然に読み上げます。';
-    else if (best < 2) {
+    else if (IS_IOS) {
+      msg = '音が出ないときは、消音モード（サイドの消音スイッチ）を解除し、音量を上げてください。設定 › アクセシビリティ › 読み上げコンテンツ › 声 › 日本語 で「拡張」音声を追加すると、より自然な声になります。';
+    } else if (best < 2) {
       msg = 'いまの環境には機械的な旧式音声しかありません。Microsoft Edge で開くと「Nanami／Keita（自然な声）」、Chrome では「Google 日本語」が使え、ぐっと人間らしくなります。';
     }
     $('#ttsNote').textContent = msg;
@@ -1008,11 +1012,28 @@
   });
   loadVoices();
   if (synth && 'onvoiceschanged' in synth) synth.addEventListener('voiceschanged', loadVoices);
+  // Safari（iPhone）は voiceschanged が来ないことがあるので、少し待って読み直す
+  [300, 1000, 2500].forEach((ms) => setTimeout(() => { if (!voices.length || IS_IOS) loadVoices(); }, ms));
+
+  // iPhone/iPad の Safari は「ボタンを押した瞬間」に一度 speak() しないと、
+  // その後の読み上げ（ジングル後に始まる）をすべて無音で無視してしまう。
+  // タップ直後に無音の発話を1回入れて、読み上げを解禁しておく。
+  function unlockSpeech() {
+    if (!synth) return;
+    const u = new SpeechSynthesisUtterance(' ');
+    u.lang = 'ja-JP';
+    u.volume = 0;
+    u.rate = 2;
+    synth.speak(u);
+  }
 
   /* ---------------------------------------------------------
      8. Web Audio：オープニング・ジングル
      --------------------------------------------------------- */
   let actx = null;
+  let audioUnlocked = false;
+  // iOS 16.4+：消音スイッチがONでもジングルが鳴るよう「再生」用途として扱う
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* 非対応 */ }
   function audio() {
     if (!actx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -1023,7 +1044,16 @@
       analyserData = new Uint8Array(analyser.frequencyBinCount);
       analyser.connect(actx.destination);
     }
-    if (actx.state === 'suspended') actx.resume();
+    if (actx.state !== 'running') actx.resume();
+    if (!audioUnlocked) {
+      // iOS：タップ中に無音を1サンプル鳴らして音声出力を確実に有効化
+      audioUnlocked = true;
+      const b = actx.createBuffer(1, 1, 22050);
+      const src = actx.createBufferSource();
+      src.buffer = b;
+      src.connect(actx.destination);
+      src.start(0);
+    }
     return actx;
   }
 
@@ -1228,7 +1258,11 @@
     btnStop.disabled = false;
     btnPause.textContent = '一時停止';
 
-    if (synth) { synth.cancel(); if (synth.paused) synth.resume(); }
+    if (synth) {
+      synth.cancel();
+      if (synth.paused) synth.resume();
+      unlockSpeech();
+    }
     $('#titleCard').classList.add('show');
     const len = playJingle(style);
     setTimeout(() => {

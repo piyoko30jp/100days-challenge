@@ -18,6 +18,8 @@
 
 * { box-sizing: border-box; }
 
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -41,6 +43,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   padding: 14px clamp(16px, 3vw, 36px);
   border-bottom: 1px solid var(--glass);
   background: rgba(11, 17, 32, 0.75);
+  -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   position: sticky;
   top: 0;
@@ -323,6 +326,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   border: 1px solid var(--glass);
   border-radius: 16px;
   padding: 18px;
+  -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
 }
 .panel-title {
@@ -445,13 +449,59 @@ input[type="range"] { width: 100%; accent-color: var(--cyan); }
   .layout { grid-template-columns: 1fr; grid-template-areas: "stage" "console" "archive"; }
 }
 @media (max-width: 640px) {
-  .topbar { flex-wrap: wrap; gap: 10px 16px; }
+  /* iOS Safari は fixed 背景でずれ・ちらつきが出るため通常スクロールに */
+  body { background-attachment: scroll; }
+
+  /* ヘッダー：1行目に戻るリンク、2行目にロゴとON AIRランプ。スクロールで追従させない */
+  .topbar {
+    position: static;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding: 10px 14px;
+    padding-top: max(10px, env(safe-area-inset-top));
+  }
+  .back-link { flex-basis: 100%; font-size: 12px; }
+  .brand { gap: 8px; min-width: 0; }
+  .brand-mark { width: 26px; height: 26px; border-radius: 6px; }
+  .brand-name { font-size: 14px; letter-spacing: .1em; white-space: nowrap; }
   .brand-sub { display: none; }
+  .onair-lamp { padding: 6px 11px; font-size: 11px; gap: 7px; letter-spacing: .14em; }
+
+  .layout { padding: 14px 12px 28px; gap: 16px; }
   .monitor { padding: 8px; border-radius: 14px; }
-  .monitor-foot { grid-template-columns: 1fr; }
-  .btn-ghost { min-width: 0; flex: 1; }
-  .caption { font-size: 3.2cqw; }
-  .topic-tag { font-size: 2.4cqw; }
+  .monitor-foot { grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
+  #wave { height: 40px; }
+
+  /* 小さい画面ではモニター内の文字を相対的に大きく */
+  .hud-top { padding: 3cqw; }
+  .hud-left, .hud-right { gap: 1.6cqw; }
+  .channel-logo { font-size: 2.8cqw; padding: .6cqw 1.4cqw; }
+  .program-name { display: none; }
+  .breaking { font-size: 2.8cqw; }
+  .live-badge { font-size: 2.4cqw; padding: .6cqw 1.4cqw; }
+  .live-badge i { width: 1.4cqw; height: 1.4cqw; }
+  .clock { font-size: 2.8cqw; padding: .5cqw 1.4cqw; }
+  .lower-third { left: 2.5cqw; right: 2.5cqw; bottom: 2.5cqw; }
+  .headline-strip { font-size: 2.6cqw; max-width: 92%; }
+  .topic-tag { font-size: 3cqw; min-width: 17cqw; padding: 0 2cqw; }
+  .caption { font-size: 3.3cqw; padding: 1.5cqw 2.2cqw; min-height: 9cqw; }
+  .tc-kicker { font-size: 2.6cqw; }
+  .tc-title { font-size: 9cqw; }
+  .tc-sub { font-size: 3.2cqw; }
+  .fallback-note { font-size: 2.2cqw; top: 10cqw; }
+
+  /* 操作ボタン：ON AIR を1段目いっぱい、一時停止とSTOPを2段目に並べる */
+  .transport { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .btn-onair { grid-column: 1 / -1; padding: 14px; font-size: 17px; }
+  .btn-ghost { min-width: 0; padding: 12px 8px; font-size: 14px; white-space: nowrap; }
+
+  .panel, .archive { padding: 15px; border-radius: 14px; }
+  /* 16px 未満だと iPhone が入力時に画面を自動ズームしてずれるため */
+  textarea, input[type="text"], select { font-size: 16px; }
+  .slider-row { grid-template-columns: 58px 1fr 40px; }
+  .style-body { grid-template-columns: 1fr; }
+  .style-desc { align-self: start; }
+  .archive-list { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {
