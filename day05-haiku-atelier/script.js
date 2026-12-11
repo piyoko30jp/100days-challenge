@@ -1728,12 +1728,53 @@
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return null;
       if (!audio) audio = new Ctx();
-      if (audio.state === "suspended") audio.resume();
+      if (audio.state !== "running") audio.resume().catch(() => {});
       return audio;
     } catch (error) {
       return null;
     }
   }
+
+  // iPhone対策：マナーモードでも鳴らすため、無音のメディア再生で音声セッションを「再生」扱いにする
+  let silentMedia = null;
+  function startSilentMedia() {
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = "playback";
+    } catch (error) { /* 非対応なら無視 */ }
+    try {
+      if (!silentMedia) {
+        const rate = 8000;
+        const samples = 800;
+        const bytes = new Uint8Array(44 + samples * 2);
+        const view = new DataView(bytes.buffer);
+        const text = (offset, value) => [...value].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)));
+        text(0, "RIFF"); view.setUint32(4, 36 + samples * 2, true); text(8, "WAVEfmt ");
+        view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+        view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true); text(36, "data"); view.setUint32(40, samples * 2, true);
+        silentMedia = new Audio(URL.createObjectURL(new Blob([bytes], { type: "audio/wav" })));
+        silentMedia.loop = true;
+        silentMedia.setAttribute("playsinline", "");
+      }
+      if (silentMedia.paused) silentMedia.play().catch(() => {});
+    } catch (error) { /* 無視 */ }
+  }
+
+  function unlockAudio() {
+    const a = getAudio();
+    if (!a) return;
+    startSilentMedia();
+    try {
+      const src = a.createBufferSource();
+      src.buffer = a.createBuffer(1, 1, 22050);
+      src.connect(a.destination);
+      src.start(0);
+    } catch (error) { /* 無視 */ }
+  }
+  ["touchend", "click", "keydown"].forEach((name) => document.addEventListener(name, unlockAudio, { passive: true }));
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && audio && audio.state !== "running") audio.resume().catch(() => {});
+  });
 
   function noiseBuffer(ac, seconds) {
     const buffer = ac.createBuffer(1, Math.ceil(ac.sampleRate * seconds), ac.sampleRate);
@@ -1863,6 +1904,7 @@
     }
     busy = true;
     const ac = getAudio();
+    startSilentMedia();
     const button = $("create-button");
     const judge = $("judge");
     button.disabled = true;
