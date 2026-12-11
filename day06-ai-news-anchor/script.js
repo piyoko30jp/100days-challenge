@@ -27,7 +27,8 @@
      1. 実写画像のランドマーク（画像全体に対する比率）
      --------------------------------------------------------- */
   const LM = {
-    mouth: { x: 0.5, y: 0.3392, w: 0.0395, top: 0.3322, bot: 0.3545 },
+    // y: 唇の合わせ目（中央）/ cy: 口角の高さ（微笑みで口角が上がっている）
+    mouth: { x: 0.5, y: 0.3412, cy: 0.3352, w: 0.0426, top: 0.3308, bot: 0.3542 },
     // lash: 上まつげの生え際 / low: 下まぶたのライン（高解像度で実測）
     eyes: [
       { x: 0.4780, w: 0.0270, lash: 0.2428, low: 0.2553 },
@@ -78,7 +79,7 @@
 
     const m = LM.mouth;
     const mw = m.w * IW * kx;
-    geo.mouth = { x: X(m.x), y: Y(m.y), w: mw, top: Y(m.top), bot: Y(m.bot) };
+    geo.mouth = { x: X(m.x), y: Y(m.y), cy: Y(m.cy), w: mw, top: Y(m.top), bot: Y(m.bot) };
     geo.eyes = LM.eyes.map((e) => {
       const lash = Y(e.lash);
       const low = Y(e.low);
@@ -100,8 +101,17 @@
     const hd = LM.head;
     geo.head = makeLayer(X(hd.x0), Y(hd.y0), X(hd.x1) - X(hd.x0), Y(hd.y1) - Y(hd.y0), 'head');
     geo.pivot = { x: X(0.5), y: Y(hd.pivotY) };
-    geo.jaw = makeLayer(geo.mouth.x - mw * 1.05, geo.mouth.y, mw * 2.1, mw * 1.25, 'jaw');
-    geo.upper = makeLayer(geo.mouth.x - mw * 1.0, geo.mouth.y - mw * 0.45, mw * 2.0, mw * 0.45, 'upper');
+    const gm = geo.mouth;
+    // 下唇＋あご：口角の高さから下。上端は唇の合わせ目のカーブで切り抜く
+    geo.jaw = makeLayer(gm.x - mw * 1.05, gm.cy - 1, mw * 2.1, mw * 1.2 + (gm.y - gm.cy), 'jaw');
+    // 上唇：合わせ目のカーブより上
+    geo.upper = makeLayer(gm.x - mw * 1.0, gm.y - mw * 0.42, mw * 2.0, mw * 0.42 + 1, 'upper');
+    [geo.jaw, geo.upper].forEach((L) => {
+      L.buf = document.createElement('canvas');
+      L.buf.width = L.pw;
+      L.buf.height = L.ph;
+      L.bctx = L.buf.getContext('2d');
+    });
     geo.vignette = makeVignette();
   }
 
@@ -146,7 +156,31 @@
       g.fillRect(-r * 2, -r * 2 / sy, r * 4, (r * 4) / sy);
       g.restore();
     }
+    if (kind === 'jaw' || kind === 'upper') {
+      // 唇の合わせ目（微笑みのカーブ）に沿ってくっきり切り分ける
+      g.globalCompositeOperation = 'destination-in';
+      g.beginPath();
+      const lw = c.width / S;
+      const pts = [];
+      for (let i = 0; i <= 48; i++) {
+        const lx = x + (lw * i) / 48;
+        pts.push([(lx - x) * S, (lipLineY(lx) - y) * S]);
+      }
+      if (kind === 'jaw') g.moveTo(0, c.height); else g.moveTo(0, 0);
+      pts.forEach(([px, py]) => g.lineTo(px, py));
+      g.lineTo(c.width, kind === 'jaw' ? c.height : 0);
+      g.closePath();
+      g.fillStyle = '#000';
+      g.fill();
+    }
     return { c, x, y, w: c.width / S, h: c.height / S, pw: c.width, ph: c.height };
+  }
+
+  // 唇の合わせ目の高さ（中央が低く、口角に向かって上がる放物線）
+  function lipLineY(x) {
+    const m = geo.mouth;
+    const u = clamp((x - m.x) / (m.w / 2), -1, 1);
+    return m.cy + (m.y - m.cy) * (1 - u * u);
   }
 
   function makeVignette() {
@@ -402,76 +436,116 @@
     if (DEBUG && /debug=box/.test(location.search)) drawDebug();
   }
 
-  function drawWarp(L, disp, anchorTop, xs) {
-    const strip = 2; // 物理ピクセル
-    const dw = L.w * xs;
-    const dx = L.x + (L.w - dw) / 2;
-    const f = (t) => (anchorTop ? 0.5 * (1 + Math.cos(Math.PI * t)) : 0.5 * (1 - Math.cos(Math.PI * t)));
-    for (let py = 0; py < L.ph; py += strip) {
-      const hp = Math.min(strip, L.ph - py);
-      // 帯の上端・下端をそれぞれ写像して隙間なく伸縮させる
-      const y0 = L.y + py / S + disp * f(py / L.ph);
-      const y1 = L.y + (py + hp) / S + disp * f((py + hp) / L.ph);
-      ctx.drawImage(L.c, 0, py, L.pw, hp, dx, y0, dw, y1 - y0 + 0.4);
+  // 口の開き具合の横方向プロファイル：中央が最大、口角では0（口角は動かない）
+  const mouthProf = (u) => {
+    const v = u / 0.86; // 開口部は唇の幅より少し内側で閉じる
+    const a = 1 - v * v;
+    return a <= 0 ? 0 : Math.pow(a, 0.9);
+  };
+
+  // 唇レイヤーを列ごとに縦へ伸縮させる（中央ほど大きく動き、口角は固定）
+  //  dir = +1：上端を下げる（下唇＋あご） / dir = -1：下端を上げる（上唇）
+  function warpLip(L, amount, dir, xs) {
+    const m = geo.mouth;
+    const g = L.bctx;
+    g.clearRect(0, 0, L.pw, L.ph);
+    const CWP = 2;
+    for (let sx = 0; sx < L.pw; sx += CWP) {
+      const cw = Math.min(CWP, L.pw - sx);
+      const ow = Math.min(cw + 1, L.pw - sx);
+      const u = (L.x + (sx + cw / 2) / S - m.x) / (m.w / 2);
+      const D = amount * mouthProf(u) * S;
+      if (D < 0.05) g.drawImage(L.c, sx, 0, ow, L.ph, sx, 0, ow, L.ph);
+      else if (dir > 0) g.drawImage(L.c, sx, 0, ow, L.ph, sx, D, ow, L.ph - D);
+      else g.drawImage(L.c, sx, 0, ow, L.ph, sx, 0, ow, L.ph - D);
     }
+    const dw = L.w * xs;
+    ctx.drawImage(L.buf, m.x - (m.x - L.x) * xs, L.y, dw, L.h);
   }
 
   function drawMouth() {
     const m = geo.mouth;
     const lipH = m.bot - m.top;
-    const gap = face.open * lipH * 0.78;
+    const gap = face.open * lipH * 0.72;
     if (gap < 0.35) return;
-    const up = gap * 0.22;
+    const up = gap * 0.25;
     const down = gap - up;
     const xs = 1 + (face.wide - 1) * 0.45;
-    const rx = m.w * 0.43 * face.wide;
+    const hw = m.w / 2;
 
-    // 口内（レンズ形）
+    // 開口部の輪郭：唇の合わせ目のカーブ ± 開き量×プロファイル
+    const N = 28;
+    const topPts = [];
+    const botPts = [];
+    for (let i = 0; i <= N; i++) {
+      const u = -0.97 + (1.94 * i) / N;
+      const bx = m.x + u * hw;
+      const x = m.x + (bx - m.x) * xs;
+      const base = lipLineY(bx);
+      const pr = mouthProf(u);
+      topPts.push([x, base - up * pr, pr]);
+      botPts.push([x, base + down * pr, pr]);
+    }
+    const tracePath = () => {
+      ctx.beginPath();
+      topPts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      for (let i = botPts.length - 1; i >= 0; i--) ctx.lineTo(botPts[i][0], botPts[i][1]);
+      ctx.closePath();
+    };
+
+    // 口の中
     ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(m.x - rx, m.y);
-    ctx.quadraticCurveTo(m.x, m.y - up * 2.1, m.x + rx, m.y);
-    ctx.quadraticCurveTo(m.x, m.y + down * 2.1, m.x - rx, m.y);
-    ctx.closePath();
+    tracePath();
     ctx.clip();
-    const grad = ctx.createRadialGradient(m.x, m.y + down * 0.4, 0, m.x, m.y, rx);
-    grad.addColorStop(0, '#16050a');
-    grad.addColorStop(0.6, '#2c0b10');
-    grad.addColorStop(1, '#5c1d22');
+    const grad = ctx.createRadialGradient(m.x, m.y + down * 0.5, 0, m.x, m.y, hw * xs);
+    grad.addColorStop(0, '#120406');
+    grad.addColorStop(0.55, '#24090c');
+    grad.addColorStop(1, '#4a1a1c');
     ctx.fillStyle = grad;
-    ctx.fillRect(m.x - rx - 2, m.y - up - 2, rx * 2 + 4, gap + 6);
-    // 上の歯
-    const teeth = clamp((face.open - 0.22) * 2.4, 0, 1);
+    ctx.fillRect(m.x - hw * 1.2, m.y - lipH * 2, hw * 2.4, lipH * 4);
+    // 上の歯：上唇のすぐ下に、控えめな帯として
+    const teeth = clamp((face.open - 0.2) * 2, 0, 1);
     if (teeth > 0) {
-      const tg = ctx.createLinearGradient(0, m.y - up, 0, m.y - up + gap * 0.42);
-      tg.addColorStop(0, `rgba(226,214,204,${0.78 * teeth})`);
-      tg.addColorStop(1, `rgba(150,120,112,${0.5 * teeth})`);
+      const th = Math.min(gap * 0.34, lipH * 0.3);
+      ctx.beginPath();
+      const inner = topPts.filter((p) => p[2] > 0.35);
+      inner.forEach(([x, y], i) => (i ? ctx.lineTo(x, y - 1) : ctx.moveTo(x, y - 1)));
+      for (let i = inner.length - 1; i >= 0; i--) ctx.lineTo(inner[i][0], inner[i][1] + th * Math.min(1, inner[i][2] * 1.3));
+      ctx.closePath();
+      // 中央ほど明るく、左右と下に向かって口の中の暗さへなじませる
+      const tg = ctx.createRadialGradient(m.x, m.y - up - th * 0.6, 0, m.x, m.y - up, hw * 0.62 * xs);
+      tg.addColorStop(0, `rgba(226,214,202,${0.5 * teeth})`);
+      tg.addColorStop(0.6, `rgba(190,170,160,${0.32 * teeth})`);
+      tg.addColorStop(1, 'rgba(120,96,92,0)');
       ctx.fillStyle = tg;
-      ctx.beginPath();
-      ctx.ellipse(m.x, m.y - up, rx * 0.66, gap * 0.3, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    // 舌
-    const tongue = clamp((face.open - 0.45) * 2, 0, 1);
+    // 舌（大きく開いたときだけ、奥にうっすら）
+    const tongue = clamp((face.open - 0.5) * 2, 0, 1);
     if (tongue > 0) {
-      ctx.fillStyle = `rgba(160,62,70,${0.7 * tongue})`;
+      ctx.fillStyle = `rgba(140,58,62,${0.55 * tongue})`;
       ctx.beginPath();
-      ctx.ellipse(m.x, m.y + down * 1.05, rx * 0.6, gap * 0.32, 0, 0, Math.PI * 2);
+      ctx.ellipse(m.x, m.y + down * 0.95, hw * 0.5 * xs, gap * 0.28, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+    // 口角側の奥行きの影
+    const sg = ctx.createRadialGradient(m.x, m.y, hw * 0.3, m.x, m.y, hw * xs);
+    sg.addColorStop(0, 'rgba(0,0,0,0)');
+    sg.addColorStop(1, 'rgba(10,2,4,0.55)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(m.x - hw * 1.2, m.y - lipH * 2, hw * 2.4, lipH * 4);
     ctx.restore();
 
-    // 上唇を少し持ち上げ、下唇＋あごを下げる
-    drawWarp(geo.upper, -up, false, xs);
-    drawWarp(geo.jaw, down, true, xs);
+    // 上唇を少し持ち上げ、下唇＋あごを下げる（どちらも口角は固定）
+    warpLip(geo.upper, up, -1, xs);
+    warpLip(geo.jaw, down, 1, xs);
 
-    // 唇の内側の陰影
+    // 唇の内側のふち
     ctx.save();
-    ctx.strokeStyle = `rgba(60,16,20,${clamp(gap / 6, 0, 0.45)})`;
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = `rgba(70,22,24,${clamp(gap / 7, 0, 0.35)})`;
+    ctx.lineWidth = 0.9;
     ctx.beginPath();
-    ctx.moveTo(m.x - rx, m.y);
-    ctx.quadraticCurveTo(m.x, m.y - up * 2.1, m.x + rx, m.y);
+    topPts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     ctx.stroke();
     ctx.restore();
   }
@@ -531,7 +605,9 @@
     ctx.lineWidth = 1;
     const m = geo.mouth;
     ctx.strokeRect(m.x - m.w / 2, m.top, m.w, m.bot - m.top);
-    ctx.beginPath(); ctx.moveTo(m.x - m.w, m.y); ctx.lineTo(m.x + m.w, m.y); ctx.stroke();
+    ctx.beginPath();
+    for (let i = 0; i <= 40; i++) { const lx = m.x - m.w * 0.6 + (m.w * 1.2 * i) / 40; i ? ctx.lineTo(lx, lipLineY(lx)) : ctx.moveTo(lx, lipLineY(lx)); }
+    ctx.stroke();
     geo.eyes.forEach((e) => {
       ctx.beginPath(); ctx.ellipse(e.x, e.y, e.w / 2, e.h / 2, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.strokeStyle = '#f0f';
