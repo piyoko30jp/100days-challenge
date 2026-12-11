@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Day 6 | AI NEWS ANCHOR — 実写リップシンク・AIニューススタジオ</title>
+  <meta name="description" content="入力した文章をニュース原稿に自動変換し、口パク付きのAIアナウンサーがニュース番組風に読み上げるWebアプリ。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="back-link" href="../index.html">← 100日チャレンジ</a>
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <p class="brand-name">AI NEWS ANCHOR</p>
+        <p class="brand-sub">実写リップシンク・AIニューススタジオ ／ DAY 06</p>
+      </div>
+    </div>
+    <div class="onair-lamp" id="onairLamp" aria-live="polite">
+      <span class="lamp-dot"></span><span class="lamp-text" id="lampText">STANDBY</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- ===== 放送モニター ===== -->
+    <section class="stage" aria-label="放送モニター">
+      <div class="monitor">
+        <div class="screen" id="screen">
+          <canvas id="studio" width="1280" height="720" aria-label="AIアナウンサーの映像"></canvas>
+
+          <div class="hud-top">
+            <div class="hud-left">
+              <span class="channel-logo">AI NEWS <b>06</b></span>
+              <span class="program-name" id="programName">イブニング報道ニュース</span>
+              <span class="breaking" id="breaking">速報</span>
+            </div>
+            <div class="hud-right">
+              <span class="live-badge"><i></i>LIVE STUDIO</span>
+              <span class="clock" id="clock">--:--:--</span>
+            </div>
+          </div>
+
+          <div class="title-card" id="titleCard" aria-hidden="true">
+            <div class="title-card-inner">
+              <span class="tc-kicker" id="tcKicker">EVENING NEWS</span>
+              <span class="tc-title">AI NEWS ANCHOR</span>
+              <span class="tc-sub" id="tcSub">イブニング報道ニュース</span>
+            </div>
+          </div>
+
+          <div class="lower-third" id="lowerThird">
+            <div class="headline-strip"><span id="headlineText">STUDIO 06 ／ 放送準備中</span></div>
+            <div class="telop">
+              <span class="topic-tag" id="topicTag">STANDBY</span>
+              <p class="caption" id="caption">原稿を入力して「ON AIR」を押してください</p>
+            </div>
+          </div>
+
+          <p class="fallback-note" id="fallbackNote" hidden>anchor.jpg を読み込めなかったため、スタジオイラストで放送中</p>
+        </div>
+
+        <div class="monitor-foot">
+          <div class="wave-box">
+            <span class="foot-label">AUDIO</span>
+            <canvas id="wave" width="900" height="80" aria-hidden="true"></canvas>
+          </div>
+          <div class="progress-box">
+            <span class="foot-label">PROGRESS</span>
+            <div class="progress"><span id="progressBar"></span></div>
+            <span class="progress-text" id="progressText">0 / 0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="transport">
+        <button class="btn btn-onair" id="btnOnAir" type="button"><span class="rec"></span>ON AIR</button>
+        <button class="btn btn-ghost" id="btnPause" type="button" disabled>一時停止</button>
+        <button class="btn btn-ghost" id="btnStop" type="button" disabled>STOP</button>
+      </div>
+      <p class="tts-note" id="ttsNote"></p>
+    </section>
+
+    <!-- ===== コンソール ===== -->
+    <aside class="console" aria-label="番組コンソール">
+      <section class="panel">
+        <h2 class="panel-title"><span>01</span>ネタ・メモ入力</h2>
+        <div class="samples">
+          <button type="button" class="chip" data-sample="mine">今日のマイニュース</button>
+          <button type="button" class="chip" data-sample="weather">天気・季節の話題</button>
+          <button type="button" class="chip" data-sample="challenge">100日チャレンジ・進捗</button>
+        </div>
+        <label class="field-label" for="sourceText">出来事・メモ（自由な文章でOK）</label>
+        <textarea id="sourceText" rows="5" placeholder="例）今日は駅前に新しいカフェがオープンした。行列ができていて驚いた。"></textarea>
+        <label class="field-label" for="headlineInput">見出し（自動生成・編集可）</label>
+        <input id="headlineInput" type="text" maxlength="30" placeholder="見出しが自動で入ります">
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title"><span>02</span>番組スタイル</h2>
+        <div class="styles" role="radiogroup" aria-label="番組スタイル">
+          <label class="style-card">
+            <input type="radio" name="style" value="evening" checked>
+            <span class="style-body">
+              <span class="style-en">EVENING NEWS</span>
+              <span class="style-ja">イブニング報道ニュース</span>
+              <span class="style-desc">落ち着いた報道調</span>
+            </span>
+          </label>
+          <label class="style-card">
+            <input type="radio" name="style" value="morning">
+            <span class="style-body">
+              <span class="style-en">MORNING SHOW</span>
+              <span class="style-ja">モーニング情報番組</span>
+              <span class="style-desc">明るく爽やかな朝番組調</span>
+            </span>
+          </label>
+          <label class="style-card">
+            <input type="radio" name="style" value="radio">
+            <span class="style-body">
+              <span class="style-en">MIDNIGHT RADIO</span>
+              <span class="style-ja">深夜のラジオ＆ポッドキャスト</span>
+              <span class="style-desc">穏やかで知的な語り口</span>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title"><span>03</span>放送原稿<small>（自動構成・直接編集もできます）</small></h2>
+        <textarea id="scriptText" rows="8" class="script" placeholder="ここに放送原稿が自動で組み上がります"></textarea>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title"><span>04</span>音声設定</h2>
+        <label class="field-label" for="voiceSelect">声質（ja-JP 音声）</label>
+        <select id="voiceSelect"></select>
+        <div class="slider-row">
+          <label for="pitch">ピッチ</label>
+          <input type="range" id="pitch" min="0.5" max="1.8" step="0.05" value="1">
+          <output id="pitchOut">1.00</output>
+        </div>
+        <div class="slider-row">
+          <label for="rate">スピード</label>
+          <input type="range" id="rate" min="0.6" max="1.6" step="0.05" value="1">
+          <output id="rateOut">1.00</output>
+        </div>
+        <div class="slider-row">
+          <label for="volume">音量</label>
+          <input type="range" id="volume" min="0" max="1" step="0.05" value="1">
+          <output id="volumeOut">1.00</output>
+        </div>
+      </section>
+    </aside>
+
+    <!-- ===== アーカイブ ===== -->
+    <section class="archive" aria-labelledby="archiveTitle">
+      <div class="archive-head">
+        <h2 id="archiveTitle" class="panel-title"><span>05</span>放送アーカイブ</h2>
+        <button type="button" class="btn-text" id="clearArchive">すべて削除</button>
+      </div>
+      <ul class="archive-list" id="archiveList"></ul>
+      <p class="archive-empty" id="archiveEmpty">まだ放送記録はありません。ON AIR すると自動で保存されます。</p>
+    </section>
+  </main>
+
+  <footer class="footer">DAY 06 / 100 — AI NEWS ANCHOR · Canvas × Web Speech API × Web Audio API</footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
