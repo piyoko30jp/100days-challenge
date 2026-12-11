@@ -13,7 +13,12 @@
   const W = 1280;
   const H = 720;
   const canvas = $('#studio');
+  // 内部解像度を1.5倍にして、写真・まぶた・口元の変形をなめらかに（座標は 1280×720 のまま扱う）
+  const S = 1.5;
+  canvas.width = W * S;
+  canvas.height = H * S;
   const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
   const wave = $('#wave');
   const wctx = wave.getContext('2d');
   const DEBUG = /[?&]debug/.test(location.search);
@@ -23,11 +28,13 @@
      --------------------------------------------------------- */
   const LM = {
     mouth: { x: 0.5, y: 0.3392, w: 0.0395, top: 0.3322, bot: 0.3545 },
+    // lash: 上まつげの生え際 / low: 下まぶたのライン（高解像度で実測）
     eyes: [
-      { x: 0.4779, y: 0.2509, w: 0.0185, h: 0.0118 },
-      { x: 0.5240, y: 0.2519, w: 0.0185, h: 0.0118 },
+      { x: 0.4780, w: 0.0270, lash: 0.2428, low: 0.2553 },
+      { x: 0.5257, w: 0.0255, lash: 0.2445, low: 0.2565 },
     ],
     person: { x0: 0.30, x1: 0.70, y0: 0.05, y1: 0.98 },
+    head: { x0: 0.405, x1: 0.595, y0: 0.06, y1: 0.50, pivotY: 0.40 },
   };
   const VIEW = { zoom: 1.28, cx: 0.5, cy: 0.44 }; // 放送カメラの寄り
   const PAD = 8; // 呼吸の揺れでも端が見えないよう少し大きく描く
@@ -72,30 +79,61 @@
     const m = LM.mouth;
     const mw = m.w * IW * kx;
     geo.mouth = { x: X(m.x), y: Y(m.y), w: mw, top: Y(m.top), bot: Y(m.bot) };
-    geo.eyes = LM.eyes.map((e) => ({ x: X(e.x), y: Y(e.y), w: e.w * IW * kx, h: e.h * IH * ky }));
+    geo.eyes = LM.eyes.map((e) => {
+      const lash = Y(e.lash);
+      const low = Y(e.low);
+      const h = low - lash;
+      const w = e.w * IW * kx;
+      const x = X(e.x);
+      // まぶた帯：二重の溝あたり〜上まつげのラインまで（これを下へ伸ばして目を閉じる）
+      const top = lash - h * 1.35;
+      const bottom = lash + h * 0.15; // まつげの太さぶんだけ含める（下の白目は含めない）
+      const layer = makeLayer(x - w * 0.68, top, w * 1.36, bottom - top, 'lid');
+      const buf = document.createElement('canvas');
+      buf.width = layer.pw;
+      buf.height = Math.ceil((layer.h + h * 1.6) * S);
+      return { x, w, h, lash, low, y: (lash + low) / 2, top, bottom, layer, buf, bctx: buf.getContext('2d') };
+    });
 
     const p = LM.person;
     geo.person = makeLayer(X(p.x0), Y(p.y0), X(p.x1) - X(p.x0), Y(p.y1) - Y(p.y0), 'person');
+    const hd = LM.head;
+    geo.head = makeLayer(X(hd.x0), Y(hd.y0), X(hd.x1) - X(hd.x0), Y(hd.y1) - Y(hd.y0), 'head');
+    geo.pivot = { x: X(0.5), y: Y(hd.pivotY) };
     geo.jaw = makeLayer(geo.mouth.x - mw * 1.05, geo.mouth.y, mw * 2.1, mw * 1.25, 'jaw');
     geo.upper = makeLayer(geo.mouth.x - mw * 1.0, geo.mouth.y - mw * 0.45, mw * 2.0, mw * 0.45, 'upper');
-    geo.lids = geo.eyes.map((e) =>
-      makeLayer(e.x - e.w * 0.75, e.y - e.h * 1.9, e.w * 1.5, e.h * 1.1, 'plain')
-    );
     geo.vignette = makeVignette();
   }
 
   // 画像の一部を切り出し、ふちをなめらかにぼかしたレイヤーを作る（getImageData不要＝file://でも動作）
   function makeLayer(x, y, w, h, kind) {
     const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.ceil(w));
-    c.height = Math.max(1, Math.ceil(h));
+    c.width = Math.max(1, Math.ceil(w * S));
+    c.height = Math.max(1, Math.ceil(h * S));
     const g = c.getContext('2d');
-    g.drawImage(img, geo.toSrcX(x), geo.toSrcY(y), w / geo.kx, h / geo.ky, 0, 0, c.width, c.height);
-    if (kind !== 'plain') {
+    g.drawImage(img, geo.toSrcX(x), geo.toSrcY(y), c.width / S / geo.kx, c.height / S / geo.ky, 0, 0, c.width, c.height);
+    if (kind === 'lid') {
+      // 左右の目尻・目頭側と上端だけをぼかす（下端＝まつげのラインはくっきり残す）
+      g.globalCompositeOperation = 'destination-in';
+      const gx = g.createLinearGradient(0, 0, c.width, 0);
+      gx.addColorStop(0, 'rgba(0,0,0,0)');
+      gx.addColorStop(0.16, 'rgba(0,0,0,1)');
+      gx.addColorStop(0.84, 'rgba(0,0,0,1)');
+      gx.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gx;
+      g.fillRect(0, 0, c.width, c.height);
+      const gy = g.createLinearGradient(0, 0, 0, c.height);
+      gy.addColorStop(0, 'rgba(0,0,0,0)');
+      gy.addColorStop(0.35, 'rgba(0,0,0,1)');
+      gy.addColorStop(1, 'rgba(0,0,0,1)');
+      g.fillStyle = gy;
+      g.fillRect(0, 0, c.width, c.height);
+    } else if (kind !== 'plain') {
       g.globalCompositeOperation = 'destination-in';
       g.save();
       let cx, cy, r, sy, inner;
       if (kind === 'person') { cx = c.width / 2; cy = c.height / 2; r = c.width / 2; sy = c.height / c.width; inner = 0.72; }
+      else if (kind === 'head') { cx = c.width / 2; cy = c.height * 0.48; r = c.width / 2; sy = (c.height * 0.52) / r; inner = 0.66; }
       else if (kind === 'jaw') { cx = c.width / 2; cy = 0; r = c.width / 2; sy = c.height / r; inner = 0.5; }
       else { cx = c.width / 2; cy = c.height; r = c.width / 2; sy = c.height / r; inner = 0.5; }
       g.translate(cx, cy);
@@ -108,7 +146,7 @@
       g.fillRect(-r * 2, -r * 2 / sy, r * 4, (r * 4) / sy);
       g.restore();
     }
-    return { c, x, y, w: c.width, h: c.height };
+    return { c, x, y, w: c.width / S, h: c.height / S, pw: c.width, ph: c.height };
   }
 
   function makeVignette() {
@@ -212,8 +250,11 @@
   const face = {
     open: 0, wide: 1,          // 現在の口
     tOpen: 0, tWide: 1,        // 目標
-    blink: 0, nextBlink: 1.5, blinkT: -1, doubleBlink: false,
+    blink: 0, nextBlink: 1.5, blinkT: -1, doubleBlink: false, sinceBlink: 2,
+    blinkShape: { close: 0.075, hold: 0.03, open: 0.17, depth: 1 },
     energy: 0,
+    nod: 0, nodKick: 0,
+    head: { dx: 0, dy: 0, rot: 0 },
   };
 
   if (DEBUG) window.__face = face;
@@ -281,26 +322,59 @@
     face.wide = lerp(face.wide, face.tWide, 1 - Math.exp(-dt * 16));
     face.energy = lerp(face.energy, face.tOpen, 1 - Math.exp(-dt * 12));
 
-    // ---- まばたき
+    // ---- まばたき（人の瞬目：閉じる約75ms → 閉じたまま約30ms → 開く約170ms。開く方がゆっくり）
     face.nextBlink -= dt;
-    if (face.blinkT < 0 && face.nextBlink <= 0) {
-      face.blinkT = 0;
-      face.doubleBlink = Math.random() < 0.18;
-    }
+    face.sinceBlink += dt;
+    if (face.blinkT < 0 && face.nextBlink <= 0) startBlink();
     if (face.blinkT >= 0) {
       face.blinkT += dt;
       const T = face.blinkT;
-      const close = 0.07, hold = 0.04, open = 0.1;
-      if (T < close) face.blink = T / close;
-      else if (T < close + hold) face.blink = 1;
-      else if (T < close + hold + open) face.blink = 1 - (T - close - hold) / open;
-      else {
+      const { close, hold, open, depth } = face.blinkShape;
+      if (T < close) {
+        const s = T / close;
+        face.blink = depth * s * s * (3 - 2 * s);
+      } else if (T < close + hold) face.blink = depth;
+      else if (T < close + hold + open) {
+        const s = (T - close - hold) / open;
+        face.blink = depth * Math.pow(1 - s, 2.2);
+      } else {
         face.blink = 0;
         face.blinkT = -1;
-        if (face.doubleBlink) { face.doubleBlink = false; face.nextBlink = 0.12; }
-        else face.nextBlink = 2.4 + Math.random() * 3.6;
+        if (face.doubleBlink) { face.doubleBlink = false; face.nextBlink = 0.09; }
+        else face.nextBlink = nextBlinkInterval();
       }
     }
+
+    // ---- 頭の微細な動き（待機中はゆらぎ、発話中は抑揚に合わせた小さなうなずき）
+    const t = now / 1000;
+    const speaking = live.state === 'speaking' && !live.paused;
+    face.nod = lerp(face.nod, speaking ? face.energy : 0, 1 - Math.exp(-dt * 4));
+    face.nodKick = Math.max(0, face.nodKick - dt * 2.2);
+    const kick = Math.sin(Math.min(1, face.nodKick) * Math.PI);
+    face.head.dx = 0.7 * Math.sin(t * 0.73) + 0.35 * Math.sin(t * 1.9 + 1.3);
+    face.head.dy = 0.45 * Math.sin(t * 0.61 + 0.4) + face.nod * 0.6 + kick * 1.1;
+    face.head.rot = (0.22 * Math.sin(t * 0.47 + 2.1) + 0.12 * Math.sin(t * 1.37) +
+      (speaking ? 0.28 * Math.sin(t * 2.3) * face.nod : 0)) * (Math.PI / 180);
+  }
+
+  function nextBlinkInterval() {
+    // 2〜7秒を中心に、ときどき長め・短め
+    const r = Math.random();
+    return r < 0.12 ? 0.6 + Math.random() * 0.8 : 2.2 + Math.pow(Math.random(), 1.6) * 5;
+  }
+
+  function startBlink(force) {
+    if (face.blinkT >= 0) return;
+    if (!force && face.sinceBlink < 0.5) { face.nextBlink = 0.4; return; }
+    face.blinkT = 0;
+    face.sinceBlink = 0;
+    face.doubleBlink = Math.random() < 0.14;
+    face.blinkShape = {
+      close: 0.065 + Math.random() * 0.025,
+      hold: 0.02 + Math.random() * 0.03,
+      open: 0.15 + Math.random() * 0.07,
+      depth: Math.random() < 0.1 ? 0.75 : 1, // たまに浅いまばたき
+    };
   }
 
   /* ---------------------------------------------------------
@@ -311,23 +385,34 @@
     ctx.save();
     ctx.translate(0, breath);
     const P = geo.person;
-    ctx.drawImage(P.c, P.x, P.y);
+    ctx.drawImage(P.c, P.x, P.y, P.w, P.h);
+    // 頭部だけを首元を支点にわずかに動かす（顔のパーツも同じ座標系で描く）
+    const hm = face.head;
+    const pv = geo.pivot;
+    ctx.save();
+    ctx.translate(pv.x + hm.dx, pv.y + hm.dy);
+    ctx.rotate(hm.rot);
+    ctx.translate(-pv.x, -pv.y);
+    ctx.drawImage(geo.head.c, geo.head.x, geo.head.y, geo.head.w, geo.head.h);
     drawMouth();
     drawEyes();
     ctx.restore();
-    ctx.drawImage(geo.vignette, 0, 0);
+    ctx.restore();
+    ctx.drawImage(geo.vignette, 0, 0, W, H);
     if (DEBUG && /debug=box/.test(location.search)) drawDebug();
   }
 
   function drawWarp(L, disp, anchorTop, xs) {
-    const strip = 2;
+    const strip = 2; // 物理ピクセル
     const dw = L.w * xs;
     const dx = L.x + (L.w - dw) / 2;
-    for (let y = 0; y < L.h; y += strip) {
-      const s = y / L.h;
-      const f = anchorTop ? 0.5 * (1 + Math.cos(Math.PI * s)) : 0.5 * (1 - Math.cos(Math.PI * s));
-      const hh = Math.min(strip, L.h - y);
-      ctx.drawImage(L.c, 0, y, L.w, hh, dx, L.y + y + disp * f, dw, hh + 0.8);
+    const f = (t) => (anchorTop ? 0.5 * (1 + Math.cos(Math.PI * t)) : 0.5 * (1 - Math.cos(Math.PI * t)));
+    for (let py = 0; py < L.ph; py += strip) {
+      const hp = Math.min(strip, L.ph - py);
+      // 帯の上端・下端をそれぞれ写像して隙間なく伸縮させる
+      const y0 = L.y + py / S + disp * f(py / L.ph);
+      const y1 = L.y + (py + hp) / S + disp * f((py + hp) / L.ph);
+      ctx.drawImage(L.c, 0, py, L.pw, hp, dx, y0, dw, y1 - y0 + 0.4);
     }
   }
 
@@ -391,31 +476,52 @@
     ctx.restore();
   }
 
+  // まばたき：写真の上まぶた（まつげのラインごと）をメッシュ変形で下まぶたまで引き下ろす。
+  // 色を塗るのではなく本物の皮膚とまつげが動くので、写真になじむ。
+  const smooth = (s) => s * s * (3 - 2 * s);
   function drawEyes() {
     const b = face.blink;
-    if (b <= 0.02) return;
-    geo.eyes.forEach((e, idx) => {
-      const lid = geo.lids[idx];
-      ctx.save();
-      ctx.beginPath();
-      ctx.ellipse(e.x, e.y, e.w * 0.62, e.h * 0.85, 0, 0, Math.PI * 2);
-      ctx.clip();
-      const top = e.y - e.h * 0.95;
-      const lidH = b * e.h * 1.85;
-      // まぶたの肌を引き下ろす
-      ctx.drawImage(lid.c, 0, 0, lid.w, lid.h, e.x - e.w * 0.75, top, e.w * 1.5, lidH);
-      ctx.restore();
-      // まつげのライン
-      const edge = top + lidH;
-      ctx.save();
-      ctx.strokeStyle = `rgba(48,30,28,${0.55 * b})`;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      const half = e.w * 0.58;
-      ctx.moveTo(e.x - half, e.y + (edge - e.y) * 0.3);
-      ctx.quadraticCurveTo(e.x, edge + e.h * 0.25 * b, e.x + half, e.y + (edge - e.y) * 0.3);
-      ctx.stroke();
-      ctx.restore();
+    if (b <= 0.01) return;
+    const CW = 1;
+    const RH = 3;
+    geo.eyes.forEach((e) => {
+      const L = e.layer;
+      const travel = b * (e.low - e.bottom + e.h * 0.12);
+      const lashStart = (e.lash - e.top) / L.h; // ここから下（まつげ）は形を保ったまま平行移動
+      const fy = (t) => (t >= lashStart ? 1 : smooth(t / lashStart));
+      // 整数ピクセルにそろえた作業キャンバス上で変形し、継ぎ目（縦じま）を出さない
+      const g = e.bctx;
+      g.clearRect(0, 0, e.buf.width, e.buf.height);
+      for (let sx = 0; sx < L.pw; sx += CW) {
+        const cw = Math.min(CW, L.pw - sx);
+        const u = (L.x + (sx + cw / 2) / S - e.x) / (e.w / 2);
+        const prof = Math.sqrt(Math.max(0, 1 - u * u * 0.92));
+        const D = travel * prof * S; // 物理ピクセル
+        const ow = Math.min(cw + 1, L.pw - sx);
+        if (D < 0.05) {
+          g.drawImage(L.c, sx, 0, ow, L.ph, sx, 0, ow, L.ph);
+          continue;
+        }
+        for (let y = 0; y < L.ph; y += RH) {
+          const hh = Math.min(RH, L.ph - y);
+          const y0 = y + D * fy(y / L.ph);
+          const y1 = y + hh + D * fy((y + hh) / L.ph);
+          g.drawImage(L.c, sx, y, ow, hh, sx, y0, ow, y1 - y0 + 0.5);
+        }
+      }
+      ctx.drawImage(e.buf, L.x, L.y, e.buf.width / S, e.buf.height / S);
+      // 閉じたまぶたのわずかな陰影
+      if (b > 0.5) {
+        const a = (b - 0.5) * 0.18;
+        const edge = e.lash + travel;
+        const g = ctx.createLinearGradient(0, edge - e.h * 0.9, 0, edge + e.h * 0.15);
+        g.addColorStop(0, 'rgba(90,50,40,0)');
+        g.addColorStop(1, `rgba(90,50,40,${a})`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(e.x, edge - e.h * 0.35, e.w * 0.46, e.h * 0.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     });
   }
 
@@ -426,7 +532,12 @@
     const m = geo.mouth;
     ctx.strokeRect(m.x - m.w / 2, m.top, m.w, m.bot - m.top);
     ctx.beginPath(); ctx.moveTo(m.x - m.w, m.y); ctx.lineTo(m.x + m.w, m.y); ctx.stroke();
-    geo.eyes.forEach((e) => { ctx.beginPath(); ctx.ellipse(e.x, e.y, e.w / 2, e.h / 2, 0, 0, Math.PI * 2); ctx.stroke(); });
+    geo.eyes.forEach((e) => {
+      ctx.beginPath(); ctx.ellipse(e.x, e.y, e.w / 2, e.h / 2, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#f0f';
+      ctx.strokeRect(e.layer.x, e.layer.y, e.layer.w, e.layer.h);
+      ctx.strokeStyle = '#0f0';
+    });
     ctx.restore();
   }
 
@@ -568,6 +679,7 @@
     }
     // 呼吸：4.2秒周期で上下 1.4px
     const breath = Math.sin((now / 1000) * ((2 * Math.PI) / 4.2)) * 1.4 + Math.sin(now / 1700) * 0.3;
+    ctx.setTransform(S, 0, 0, S, 0, 0);
     if (imgOk && geo) drawPhotoScene(breath);
     else drawFallbackScene(breath, now);
     drawWave(now);
@@ -775,8 +887,9 @@
     }
     const all = synth.getVoices();
     const ja = all.filter((v) => /^ja/i.test(v.lang));
-    voices = ja.length ? ja : all;
-    const prev = voiceSelect.value;
+    // 自然な声（ニューラル音声）ほど上に並べ、最初から選んでおく
+    voices = (ja.length ? ja : all).slice().sort((a, b) => voiceScore(b) - voiceScore(a));
+    const prevName = (voices[Number(voiceSelect.value)] || {}).name || savedVoice();
     voiceSelect.innerHTML = '';
     if (!voices.length) {
       voiceSelect.innerHTML = '<option value="">（標準の音声）</option>';
@@ -785,14 +898,38 @@
     voices.forEach((v, i) => {
       const o = document.createElement('option');
       o.value = String(i);
-      o.textContent = `${v.name}（${v.lang}）${v.localService ? '' : ' ☁'}`;
+      const tier = voiceScore(v) >= 3 ? '★ 自然な声 ' : voiceScore(v) >= 2 ? '☆ ' : '';
+      o.textContent = `${tier}${v.name}（${v.lang}）`;
       voiceSelect.appendChild(o);
     });
-    if (prev && voices[Number(prev)]) voiceSelect.value = prev;
-    $('#ttsNote').textContent = ja.length
-      ? ''
-      : '日本語(ja-JP)の音声が見つかりませんでした。OSの設定で日本語音声を追加すると、より自然に読み上げます。';
+    const keep = voices.findIndex((v) => v.name === prevName);
+    voiceSelect.value = String(keep >= 0 ? keep : 0);
+    updateVoiceNote(ja.length > 0);
   }
+
+  function voiceScore(v) {
+    const n = v.name;
+    if (/Natural|Neural|Online|Premium|Enhanced|プレミアム|拡張/i.test(n)) return 3; // Edge の Nanami/Keita など
+    if (/Google/i.test(n)) return 2; // Chrome の Google 日本語
+    if (/Kyoko|Otoya|O-ren|Hattori|Nanami|Keita|Aoi|Daichi|Mayu|Naoki|Shiori/i.test(n)) return 1.5;
+    return v.localService ? 1 : 1.2;
+  }
+  const savedVoice = () => { try { return localStorage.getItem('day06-voice') || ''; } catch { return ''; } };
+
+  function updateVoiceNote(hasJa) {
+    const best = voices.length ? voiceScore(voices[0]) : 0;
+    let msg = '';
+    if (!hasJa) msg = '日本語(ja-JP)の音声が見つかりませんでした。OSの設定で日本語音声を追加すると、より自然に読み上げます。';
+    else if (best < 2) {
+      msg = 'いまの環境には機械的な旧式音声しかありません。Microsoft Edge で開くと「Nanami／Keita（自然な声）」、Chrome では「Google 日本語」が使え、ぐっと人間らしくなります。';
+    }
+    $('#ttsNote').textContent = msg;
+  }
+
+  voiceSelect.addEventListener('change', () => {
+    const v = voices[Number(voiceSelect.value)];
+    if (v) try { localStorage.setItem('day06-voice', v.name); } catch { /* noop */ }
+  });
   loadVoices();
   if (synth && 'onvoiceschanged' in synth) synth.addEventListener('voiceschanged', loadVoices);
 
@@ -1041,13 +1178,20 @@
     live.seg = i;
     setProgress();
     const text = live.segments[i];
-    const rate = Number($('#rate').value);
+    // 抑揚づけ：見出しはややゆっくり、文ごとにピッチ・速さをごくわずかに揺らして単調さを減らす
+    const isHeadline = text.includes(`「${live.title}」`);
+    const isLast = i === live.segments.length - 1;
+    const rate = Number($('#rate').value) * (isHeadline ? 0.93 : isLast ? 0.95 : 1 + (Math.random() - 0.5) * 0.06);
+    const pitch = Number($('#pitch').value) * (isHeadline ? 0.98 : 1 + (Math.random() - 0.5) * 0.05);
     live.timeline = buildTimeline(text, rate);
     live.chunks = chunkSentence(text);
     live.chunkIdx = -1;
     live.elapsed = 0;
     live.clockOn = false;
     updateCaption(0);
+    // 文の頭で小さくうなずき、ときどきまばたき（人は句切れでまばたきしやすい）
+    face.nodKick = 1;
+    if (Math.random() < 0.45) startBlink();
     $('#breaking').classList.toggle('show', live.style === 'evening' && text.includes(`「${live.title}」`));
 
     const fallbackSim = () => {
@@ -1060,11 +1204,11 @@
     if (!synth) { fallbackSim(); return; }
 
     live.simulated = false;
-    const u = new SpeechSynthesisUtterance(text);
+    const u = new SpeechSynthesisUtterance(speakable(text));
     u.lang = 'ja-JP';
     const v = voices[Number(voiceSelect.value)];
     if (v) u.voice = v;
-    u.pitch = Number($('#pitch').value);
+    u.pitch = pitch;
     u.rate = rate;
     u.volume = Number($('#volume').value);
     let started = false;
@@ -1094,7 +1238,9 @@
         const ratio = clamp(actual / live.timeline.total, 0.6, 1.8);
         live.cal = lerp(live.cal, ratio, 0.5);
       }
-      setTimeout(() => { if (id === live.id) waitIfPaused(() => nextSegment(i + 1)); }, 260);
+      // 文と文の間（ま）：見出しやあいさつの後は長めに取る
+      const gap = (isHeadline || i === 0 ? 650 : /[！!？?]$/.test(text) ? 420 : 340) + Math.random() * 120;
+      setTimeout(() => { if (id === live.id) waitIfPaused(() => nextSegment(i + 1)); }, gap);
     };
     u.onerror = (e) => {
       if (id !== live.id) return;
@@ -1115,6 +1261,14 @@
         }
       }, 4000);
     }, 60);
+  }
+
+  // 読み上げ用テキスト：かぎ括弧や記号で不自然な間が入らないよう整える（字幕はそのまま）
+  function speakable(text) {
+    return text
+      .replace(/[「」『』]/g, '')
+      .replace(/[〜～]/g, 'から')
+      .replace(/…+/g, '、');
   }
 
   function finishBroadcast() {
