@@ -674,8 +674,8 @@
   const conf = () => {
     const s = stage - 1;
     return mode === "A"
-      ? { tick: Math.max(130, 230 - s * 12), mouse: Math.min(0.95, 0.72 + s * 0.06), chase: Math.min(0.8, 0.55 + s * 0.05), power: Math.max(16, 44 - s * 4) }
-      : { tick: Math.max(105, 165 - s * 8), mouse: Math.min(1, 0.88 + s * 0.04), chase: Math.min(0.9, 0.75 + s * 0.03), power: Math.max(14, 34 - s * 4) };
+      ? { tick: Math.max(170, 300 - s * 12), mouse: Math.min(0.9, 0.65 + s * 0.05), chase: Math.min(0.75, 0.5 + s * 0.05), power: Math.max(16, 40 - s * 4) }
+      : { tick: Math.max(120, 200 - s * 8), mouse: Math.min(1, 0.85 + s * 0.04), chase: Math.min(0.88, 0.72 + s * 0.03), power: Math.max(14, 32 - s * 4) };
   };
 
   function setState(s, now = performance.now()) {
@@ -876,7 +876,15 @@
 
   // ---------- 入力 ----------
   function setDir(d) {
-    if (player) player.want = d;
+    if (!player) return;
+    player.want = d;
+    if (state !== "play") return;
+    // 曲がれる方向を押したら、次のコマを待たずにすぐ動く（反応を良くする）
+    const p = player, now = performance.now(), t = conf().tick;
+    if (d !== p.dir && canGo(p.x, p.y, d) && now - p.movedAt > t * 0.45) {
+      tick(now);
+      nextTick = now + t;
+    }
   }
   function doAction(a) {
     if (a === "gameA") startGame("A");
@@ -890,20 +898,19 @@
   }
 
   document.querySelectorAll("button[data-dir], button[data-action]").forEach((btn) => {
-    const release = () => btn.classList.remove("pressed");
-    btn.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      unlockAudio();
-      btn.classList.add("pressed");
-      try { btn.setPointerCapture(e.pointerId); } catch (err) { /* 無視 */ }
-      if (btn.dataset.dir) setDir(btn.dataset.dir);
-      else {
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    if (btn.dataset.action) {
+      const release = () => btn.classList.remove("pressed");
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        unlockAudio();
+        btn.classList.add("pressed");
+        try { btn.setPointerCapture(e.pointerId); } catch (err) { /* 無視 */ }
         SFX.button();
         doAction(btn.dataset.action);
-      }
-    });
-    ["pointerup", "pointercancel", "lostpointercapture"].forEach((n) => btn.addEventListener(n, release));
-    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+      });
+      ["pointerup", "pointercancel", "lostpointercapture"].forEach((n) => btn.addEventListener(n, release));
+    }
     // キーボードの Enter/Space でボタンを押したとき（フォーカス時）
     btn.addEventListener("click", (e) => {
       if (e.detail !== 0) return;
@@ -940,17 +947,61 @@
     if (KEY_DIR[e.key] || KEY_ACT[e.key]) btnFor(e.key)?.classList.remove("pressed");
   });
 
-  // 画面スワイプでも移動
+  const dirOf = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
+
+  // 十字キー：押したまま指をすべらせても方向が切り替わる（中央・すき間も反応）
+  const dpadZone = document.querySelector(".dpad-wrap");
+  const dpad = document.querySelector(".dpad");
+  let dpadPointer = null, dpadDir = null;
+  function dpadUpdate(e) {
+    const r = dpad.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    if (Math.hypot(dx, dy) < 8) return;
+    const d = dirOf(dx, dy);
+    if (d === dpadDir) return;
+    dpadDir = d;
+    document.querySelectorAll(".dkey").forEach((k) => k.classList.toggle("pressed", k.dataset.dir === d));
+    setDir(d);
+  }
+  function dpadRelease() {
+    dpadPointer = null;
+    dpadDir = null;
+    document.querySelectorAll(".dkey").forEach((k) => k.classList.remove("pressed"));
+  }
+  dpadZone.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    unlockAudio();
+    dpadPointer = e.pointerId;
+    try { dpadZone.setPointerCapture(e.pointerId); } catch (err) { /* 無視 */ }
+    dpadUpdate(e);
+  });
+  dpadZone.addEventListener("pointermove", (e) => { if (e.pointerId === dpadPointer) dpadUpdate(e); });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach((n) => dpadZone.addEventListener(n, dpadRelease));
+  dpadZone.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  // 画面操作：スワイプ、またはモモちゃんから見てタップした方向へ
   let swipe = null;
-  canvas.addEventListener("pointerdown", (e) => { swipe = { x: e.clientX, y: e.clientY }; });
+  canvas.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    swipe = { x: e.clientX, y: e.clientY, moved: false };
+  });
   canvas.addEventListener("pointermove", (e) => {
     if (!swipe) return;
     const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
     if (Math.hypot(dx, dy) < 18) return;
-    setDir(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
-    swipe = { x: e.clientX, y: e.clientY };
+    setDir(dirOf(dx, dy));
+    swipe = { x: e.clientX, y: e.clientY, moved: true };
   });
-  ["pointerup", "pointercancel", "pointerleave"].forEach((n) => canvas.addEventListener(n, () => { swipe = null; }));
+  canvas.addEventListener("pointerup", (e) => {
+    if (swipe && !swipe.moved && player) {
+      const r = canvas.getBoundingClientRect();
+      const lx = ((e.clientX - r.left) / r.width) * W, ly = ((e.clientY - r.top) / r.height) * H;
+      const dx = lx - (px(player.x) + C / 2), dy = ly - (py(player.y) + C / 2);
+      if (Math.hypot(dx, dy) > 12) setDir(dirOf(dx, dy));
+    }
+    swipe = null;
+  });
+  ["pointercancel", "pointerleave"].forEach((n) => canvas.addEventListener(n, () => { swipe = null; }));
 
   // ---------- 描画 ----------
   function afterglow(sprite, item, now) {
@@ -1018,6 +1069,19 @@
       if (visible) {
         if (playing) afterglow(spr, p, now);
         litSprite(spr, px(p.x), py(p.y));
+      }
+      // 予約中の方向（次に曲がれるところで曲がる）を小さな矢印で表示
+      if (playing && p.want && p.want !== p.dir) {
+        const [vx, vy] = DIRS[p.want];
+        const cx = px(p.x) + C / 2 + vx * 19, cy = py(p.y) + C / 2 + vy * 19;
+        litOn(ctx, () => {
+          ctx.beginPath();
+          ctx.moveTo(cx + vx * 5, cy + vy * 5);
+          ctx.lineTo(cx - vx * 2 + vy * 5, cy - vy * 2 + vx * 5);
+          ctx.lineTo(cx - vx * 2 - vy * 5, cy - vy * 2 - vx * 5);
+          ctx.closePath();
+          ctx.fill();
+        }, LIT_A * 0.8);
       }
       // スーパーモモちゃんのハート演出
       if (power > 0 && playing) {
