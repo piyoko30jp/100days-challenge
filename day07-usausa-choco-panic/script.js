@@ -674,14 +674,16 @@
   const conf = () => {
     const s = stage - 1;
     return mode === "A"
-      ? { tick: Math.max(170, 300 - s * 12), mouse: Math.min(0.9, 0.65 + s * 0.05), chase: Math.min(0.75, 0.5 + s * 0.05), power: Math.max(16, 40 - s * 4) }
-      : { tick: Math.max(120, 200 - s * 8), mouse: Math.min(1, 0.85 + s * 0.04), chase: Math.min(0.88, 0.72 + s * 0.03), power: Math.max(14, 32 - s * 4) };
+      ? { tick: Math.max(170, 300 - s * 12), mouse: Math.min(0.8, 0.5 + s * 0.04), chase: Math.min(0.7, 0.45 + s * 0.04), power: Math.max(16, 40 - s * 4) }
+      : { tick: Math.max(120, 200 - s * 8), mouse: Math.min(0.92, 0.7 + s * 0.04), chase: Math.min(0.85, 0.68 + s * 0.03), power: Math.max(14, 32 - s * 4) };
   };
 
   function setState(s, now = performance.now()) {
     state = s;
     stateTime = now;
     document.getElementById("powerLed").classList.toggle("on", s !== "title");
+    // あそんでいる間は、本体の上でスワイプしてもページがスクロールしないようにする
+    document.body.classList.toggle("playing", s === "ready" || s === "play" || s === "dying" || s === "clear");
   }
 
   function resetPositions() {
@@ -809,7 +811,7 @@
       }
       return;
     }
-    m.acc += m.scared ? 0.5 : cf.mouse;
+    m.acc += m.scared ? 0.4 : cf.mouse;
     if (m.acc < 1) return;
     m.acc -= 1;
     const d = chooseDir(m, cf);
@@ -979,21 +981,26 @@
   ["pointerup", "pointercancel", "lostpointercapture"].forEach((n) => dpadZone.addEventListener(n, dpadRelease));
   dpadZone.addEventListener("contextmenu", (e) => e.preventDefault());
 
-  // 画面操作：スワイプ、またはモモちゃんから見てタップした方向へ
+  // スワイプ：ゲーム機本体のどこでもOK（画面の下でスワイプすれば指でキャラが隠れない）
+  // 画面上のタップは、モモちゃんから見てタップした方向へ
+  const consoleEl = document.getElementById("console");
   let swipe = null;
-  canvas.addEventListener("pointerdown", (e) => {
+  consoleEl.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button, .dpad-wrap, a")) return;
     e.preventDefault();
-    swipe = { x: e.clientX, y: e.clientY, moved: false };
+    unlockAudio();
+    swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, onScreen: e.target === canvas };
+    try { consoleEl.setPointerCapture(e.pointerId); } catch (err) { /* 無視 */ }
   });
-  canvas.addEventListener("pointermove", (e) => {
-    if (!swipe) return;
+  consoleEl.addEventListener("pointermove", (e) => {
+    if (!swipe || e.pointerId !== swipe.id) return;
     const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
-    if (Math.hypot(dx, dy) < 18) return;
+    if (Math.hypot(dx, dy) < 16) return;
     setDir(dirOf(dx, dy));
-    swipe = { x: e.clientX, y: e.clientY, moved: true };
+    Object.assign(swipe, { x: e.clientX, y: e.clientY, moved: true });
   });
-  canvas.addEventListener("pointerup", (e) => {
-    if (swipe && !swipe.moved && player) {
+  consoleEl.addEventListener("pointerup", (e) => {
+    if (swipe && e.pointerId === swipe.id && !swipe.moved && swipe.onScreen && player) {
       const r = canvas.getBoundingClientRect();
       const lx = ((e.clientX - r.left) / r.width) * W, ly = ((e.clientY - r.top) / r.height) * H;
       const dx = lx - (px(player.x) + C / 2), dy = ly - (py(player.y) + C / 2);
@@ -1001,7 +1008,7 @@
     }
     swipe = null;
   });
-  ["pointercancel", "pointerleave"].forEach((n) => canvas.addEventListener(n, () => { swipe = null; }));
+  consoleEl.addEventListener("pointercancel", () => { swipe = null; });
 
   // ---------- 描画 ----------
   function afterglow(sprite, item, now) {
