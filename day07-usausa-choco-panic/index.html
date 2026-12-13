@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Day 7 | うさうさチョコっと大作戦 — 80年代LCD風レトロゲーム</title>
+  <meta name="description" content="1980年代の携帯型LCD電子ゲーム機を再現した、うさぎとスイーツのファンシーレトロなアクションゲーム。">
+  <meta name="theme-color" content="#F472B6">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <a class="back-link" href="../index.html">← 作品一覧へ</a>
+
+  <main class="stage">
+    <div class="console" id="console">
+      <span class="screw s1" aria-hidden="true"></span>
+      <span class="screw s2" aria-hidden="true"></span>
+      <span class="screw s3" aria-hidden="true"></span>
+      <span class="screw s4" aria-hidden="true"></span>
+
+      <!-- ロゴプレート -->
+      <header class="logo-plate">
+        <p class="logo-series">FANCY LCD SERIES <span>♥</span> No.07</p>
+        <h1 class="logo">
+          <span class="logo-main">うさうさ</span>
+          <span class="logo-sub">チョコっと大作戦</span>
+        </h1>
+      </header>
+
+      <!-- 画面ベゼル -->
+      <div class="bezel">
+        <div class="bezel-print">
+          <span>♥ SWEETS KITCHEN</span>
+          <span class="power-led" id="powerLed" aria-hidden="true"></span>
+          <span>LCD ♥</span>
+        </div>
+        <div class="lcd-frame">
+          <canvas id="lcd" aria-label="ゲーム画面"></canvas>
+          <div class="lcd-glare" aria-hidden="true"></div>
+        </div>
+        <div class="hi-row">
+          <span class="hi-label">HI-SCORE</span>
+          <canvas id="hiCanvas" aria-label="ハイスコア"></canvas>
+          <span class="hi-note" id="hiNote">0</span>
+        </div>
+      </div>
+
+      <!-- コントロール -->
+      <div class="controls">
+        <div class="dpad-wrap">
+          <div class="dpad" role="group" aria-label="方向キー">
+            <button class="dkey up" data-dir="up" aria-label="うえ"><i></i></button>
+            <button class="dkey left" data-dir="left" aria-label="ひだり"><i></i></button>
+            <span class="dcenter" aria-hidden="true"></span>
+            <button class="dkey right" data-dir="right" aria-label="みぎ"><i></i></button>
+            <button class="dkey down" data-dir="down" aria-label="した"><i></i></button>
+          </div>
+        </div>
+
+        <div class="right-controls">
+          <div class="game-btns">
+            <div class="btn-unit">
+              <button class="round-btn" id="btnA" data-action="gameA" aria-label="ゲームA（ふつう）"></button>
+              <span class="btn-label">ゲームA<small>ふつう</small></span>
+            </div>
+            <div class="btn-unit">
+              <button class="round-btn b" id="btnB" data-action="gameB" aria-label="ゲームB（はやい）"></button>
+              <span class="btn-label">ゲームB<small>はやい</small></span>
+            </div>
+          </div>
+          <div class="pill-btns">
+            <div class="btn-unit">
+              <button class="pill-btn" id="btnSound" data-action="sound" aria-label="おと"></button>
+              <span class="btn-label sm">おと</span>
+            </div>
+            <div class="btn-unit">
+              <button class="pill-btn" id="btnReset" data-action="reset" aria-label="リセット"></button>
+              <span class="btn-label sm">リセット</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-row">
+        <p class="hint">←↑↓→ / WASD でいどう ・ Enter=ゲームA ・ B=ゲームB ・ M=おと</p>
+        <div class="speaker" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+      </div>
+    </div>
+
+    <section class="manual">
+      <h2>あそびかた</h2>
+      <ul>
+        <li><b>モモちゃん</b>をうごかして、通路の<b>小さなチョコ</b>をぜんぶ食べたらステージクリア！</li>
+        <li>四すみの<b>いちごショートケーキ</b>を食べると<b>スーパーモモちゃん</b>に変身。逃げる<b>ぜんまいネズミロボ</b>に体当たりしてひっくり返そう（ボーナス！）</li>
+        <li>ネズミロボにぶつかると気絶…ハートが0になると「おしまい」。</li>
+        <li><b>ゲームA</b>はふつうのスピード、<b>ゲームB</b>ははやい上級モードです。</li>
+      </ul>
+    </section>
+  </main>
+
+  <script src="script.js?v=1"></script>
+</body>
+</html>

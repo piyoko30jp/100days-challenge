@@ -1,0 +1,502 @@
+/* =========================================================
+   Day 7 うさうさチョコっと大作戦 — 80年代携帯型LCDゲーム機
+   ========================================================= */
+:root {
+  --pink: #F472B6;
+  --rose: #FB7185;
+  --pink-deep: #DB2777;
+  --pink-dark: #9D174D;
+  --cream: #FEFCE8;
+  --cream-2: #FBF3D5;
+  --ivory-shadow: #E8DDB5;
+  --choco: #6B3F2A;
+  --lcd-1: #9EA792;
+  --lcd-2: #8F9982;
+  --font: "Zen Maru Gothic", "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; }
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  font-family: var(--font);
+  color: var(--pink-dark);
+  background:
+    radial-gradient(circle at 20% 20%, rgba(255,255,255,.55) 0 2px, transparent 3px) 0 0 / 28px 28px,
+    radial-gradient(circle at 70% 70%, rgba(244,114,182,.25) 0 2px, transparent 3px) 0 0 / 28px 28px,
+    linear-gradient(160deg, #FFE4EC 0%, #FDF2F8 45%, #FEF9E7 100%);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.back-link {
+  position: fixed;
+  top: 10px;
+  left: 12px;
+  z-index: 5;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.75);
+  color: var(--pink-dark);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 2px 6px rgba(157,23,77,.15);
+}
+.back-link:hover { background: #fff; }
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  padding: 52px 10px 40px;
+}
+
+/* ---------- 筐体 ---------- */
+.console {
+  position: relative;
+  width: min(440px, 100%);
+  padding: 18px 18px 16px;
+  border-radius: 26px 26px 26px 64px;
+  background:
+    repeating-linear-gradient(0deg, rgba(255,255,255,.07) 0 1px, rgba(0,0,0,.025) 1px 2px),
+    linear-gradient(180deg, #F9A8D4 0%, var(--pink) 18%, var(--rose) 100%);
+  box-shadow:
+    inset 0 3px 0 rgba(255,255,255,.55),
+    inset 0 -5px 0 rgba(157,23,77,.28),
+    inset 4px 0 0 rgba(255,255,255,.18),
+    inset -4px 0 0 rgba(157,23,77,.14),
+    0 2px 0 #E0559D,
+    0 6px 0 #C93D82,
+    0 22px 38px rgba(157,23,77,.32);
+}
+
+/* 下半分のクリームアイボリー（ツートン） */
+.console::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  height: 43%;
+  border-radius: 18px 18px 18px 56px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.35) 0 1px, rgba(214,196,140,.08) 1px 3px),
+    linear-gradient(180deg, var(--cream) 0%, var(--cream-2) 100%);
+  box-shadow:
+    inset 0 2px 0 #fff,
+    inset 0 -3px 0 var(--ivory-shadow),
+    0 -1px 0 rgba(157,23,77,.25);
+  pointer-events: none;
+}
+
+.screw {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff 0 1px, #f3c7dc 2px, #d36b9f 100%);
+  box-shadow: inset 0 0 0 1px rgba(157,23,77,.35);
+  z-index: 1;
+}
+.screw::after {
+  content: "";
+  position: absolute;
+  left: 1px; right: 1px; top: 4px;
+  height: 1px;
+  background: rgba(157,23,77,.5);
+  transform: rotate(35deg);
+}
+.s1 { top: 9px; left: 10px; }
+.s2 { top: 9px; right: 10px; }
+.s3 { bottom: 14px; left: 26px; }
+.s4 { bottom: 14px; right: 14px; }
+
+/* ---------- ロゴプレート ---------- */
+.logo-plate {
+  position: relative;
+  margin: 0 22px 14px;
+  padding: 7px 12px 8px;
+  text-align: center;
+  border-radius: 12px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.5) 0 1px, rgba(200,180,120,.12) 1px 2px),
+    linear-gradient(180deg, #FFFDF0, #F3E9C6);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -2px 0 rgba(170,140,70,.25),
+    0 2px 0 rgba(157,23,77,.35),
+    0 3px 6px rgba(157,23,77,.25);
+}
+.logo-series {
+  margin: 0 0 1px;
+  font-size: 9px;
+  letter-spacing: .24em;
+  font-weight: 700;
+  color: #C08497;
+}
+.logo-series span { color: var(--rose); }
+.logo {
+  margin: 0;
+  line-height: 1.05;
+  font-weight: 900;
+}
+.logo-main {
+  display: block;
+  font-size: 15px;
+  letter-spacing: .3em;
+  color: var(--choco);
+}
+.logo-sub {
+  display: block;
+  font-size: 24px;
+  letter-spacing: .04em;
+  color: var(--pink-deep);
+  text-shadow: 1px 1px 0 #fff, 2px 2px 0 rgba(107,63,42,.25);
+}
+
+/* ---------- ベゼル & 液晶 ---------- */
+.bezel {
+  position: relative;
+  z-index: 1;
+  padding: 8px 14px 9px;
+  border-radius: 16px 16px 16px 40px;
+  background: linear-gradient(180deg, #5b4a55, #3f3239);
+  box-shadow:
+    inset 0 2px 3px rgba(0,0,0,.55),
+    inset 0 -1px 0 rgba(255,255,255,.12),
+    0 1px 0 rgba(255,255,255,.45);
+}
+.bezel-print {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 2px 6px;
+  font-size: 9px;
+  letter-spacing: .2em;
+  font-weight: 700;
+  color: #F9A8D4;
+}
+.bezel-print::before,
+.bezel-print::after {
+  content: "";
+  order: 1;
+  flex: 1;
+  height: 2px;
+  margin: 0 8px;
+  background: repeating-linear-gradient(90deg, #F9A8D4 0 6px, transparent 6px 9px, #FDE68A 9px 13px, transparent 13px 16px);
+  opacity: .8;
+}
+.bezel-print span:first-child { order: 0; }
+.bezel-print .power-led { order: 1; }
+.bezel-print span:last-child { order: 3; }
+.bezel-print::after { order: 2; }
+
+.power-led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4a2b37;
+  box-shadow: inset 0 1px 1px rgba(0,0,0,.6);
+  transition: background .2s, box-shadow .2s;
+}
+.power-led.on {
+  background: #FB7185;
+  box-shadow: 0 0 6px #FB7185, inset 0 -1px 1px rgba(0,0,0,.3);
+}
+
+.lcd-frame {
+  position: relative;
+  border-radius: 6px;
+  padding: 3px;
+  background: linear-gradient(180deg, #2b2327, #4a3d44);
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.5);
+}
+#lcd {
+  display: block;
+  width: 100%;
+  aspect-ratio: 400 / 390;
+  border-radius: 4px;
+  background: var(--lcd-1);
+  touch-action: none;
+  box-shadow: inset 0 0 14px rgba(0,0,0,.35);
+}
+.lcd-glare {
+  position: absolute;
+  inset: 3px;
+  border-radius: 4px;
+  pointer-events: none;
+  background:
+    linear-gradient(115deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.06) 28%, transparent 42%, transparent 78%, rgba(255,255,255,.08) 100%),
+    radial-gradient(ellipse at 50% 120%, rgba(0,0,0,.12), transparent 60%);
+  box-shadow: inset 0 2px 6px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.08);
+  mix-blend-mode: screen;
+}
+
+.hi-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 7px;
+}
+.hi-label {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .18em;
+  color: #FDE68A;
+}
+#hiCanvas {
+  width: 92px;
+  height: 22px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--lcd-1), var(--lcd-2));
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.5);
+}
+.hi-note {
+  position: absolute;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* ---------- コントロール ---------- */
+.controls {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 24px;
+  padding: 0 8px;
+}
+
+button {
+  font: inherit;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button:focus { outline: none; }
+button:focus-visible { outline: 2px dashed var(--pink-deep); outline-offset: 3px; }
+
+/* 十字キー */
+.dpad-wrap {
+  padding: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(214,190,130,.35) 0 60%, transparent 72%);
+}
+.dpad {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 40px);
+  grid-template-rows: repeat(3, 40px);
+}
+.dkey {
+  position: relative;
+  background: linear-gradient(180deg, #F472B6, #DB2777);
+  box-shadow:
+    inset 0 2px 0 rgba(255,255,255,.45),
+    inset 0 -3px 0 rgba(0,0,0,.18),
+    0 5px 0 #9D174D,
+    0 8px 10px rgba(80,20,40,.3);
+  transition: transform .05s, box-shadow .05s;
+}
+.dkey i {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 0; height: 0;
+  border: 6px solid transparent;
+  transform: translate(-50%, -50%);
+}
+.dkey.up    { grid-column: 2; grid-row: 1; border-radius: 9px 9px 0 0; }
+.dkey.left  { grid-column: 1; grid-row: 2; border-radius: 9px 0 0 9px; }
+.dkey.right { grid-column: 3; grid-row: 2; border-radius: 0 9px 9px 0; }
+.dkey.down  { grid-column: 2; grid-row: 3; border-radius: 0 0 9px 9px; }
+.dkey.up i    { border-bottom-color: rgba(255,240,248,.9); margin-top: -3px; }
+.dkey.down i  { border-top-color: rgba(255,240,248,.9); margin-top: 3px; }
+.dkey.left i  { border-right-color: rgba(255,240,248,.9); margin-left: -3px; }
+.dkey.right i { border-left-color: rgba(255,240,248,.9); margin-left: 3px; }
+.dcenter {
+  grid-column: 2; grid-row: 2;
+  background: linear-gradient(180deg, #EC4899, #DB2777);
+  box-shadow: 0 5px 0 #9D174D;
+  position: relative;
+}
+.dcenter::after {
+  content: "";
+  position: absolute;
+  inset: 11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, rgba(0,0,0,.18), rgba(255,255,255,.12));
+}
+.dkey.pressed,
+.dkey:active {
+  transform: translateY(4px);
+  box-shadow:
+    inset 0 2px 0 rgba(255,255,255,.3),
+    inset 0 -1px 0 rgba(0,0,0,.18),
+    0 1px 0 #9D174D,
+    0 2px 4px rgba(80,20,40,.3);
+}
+
+/* 右側ボタン */
+.right-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.game-btns,
+.pill-btns {
+  display: flex;
+  gap: 16px;
+}
+.btn-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+.btn-label {
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.1;
+  text-align: center;
+  color: var(--pink-dark);
+}
+.btn-label small {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  color: #C0708F;
+}
+.btn-label.sm { font-size: 10px; color: #8a6b55; }
+
+.round-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, #FFD1E3 0%, #FB7185 45%, #E11D48 100%);
+  box-shadow:
+    inset 0 -3px 4px rgba(120,10,40,.35),
+    inset 0 2px 2px rgba(255,255,255,.6),
+    0 0 0 4px rgba(214,190,130,.55),
+    0 6px 0 4px #b8a06b,
+    0 10px 12px 4px rgba(80,20,40,.25);
+  transition: transform .05s, box-shadow .05s;
+}
+.round-btn.b {
+  background: radial-gradient(circle at 38% 30%, #FFF6D6 0%, #F9A8D4 45%, #DB2777 100%);
+}
+.round-btn.pressed,
+.round-btn:active {
+  transform: translateY(5px);
+  box-shadow:
+    inset 0 -1px 3px rgba(120,10,40,.35),
+    inset 0 2px 3px rgba(0,0,0,.2),
+    0 0 0 4px rgba(214,190,130,.55),
+    0 1px 0 4px #b8a06b,
+    0 3px 6px 4px rgba(80,20,40,.2);
+}
+.round-btn.lit {
+  filter: saturate(1.25) brightness(1.06);
+}
+
+.pill-btn {
+  width: 44px;
+  height: 14px;
+  border-radius: 999px;
+  transform: rotate(-22deg);
+  background: linear-gradient(180deg, #c9b8bf, #8f7c85);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.55),
+    0 3px 0 #6d5a63,
+    0 5px 6px rgba(60,20,40,.25);
+  transition: transform .05s, box-shadow .05s;
+}
+.pill-btn.pressed,
+.pill-btn:active {
+  transform: rotate(-22deg) translateY(3px);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 0 0 #6d5a63, 0 1px 2px rgba(60,20,40,.25);
+}
+.pill-btn.off {
+  background: linear-gradient(180deg, #a89aa0, #6f6268);
+}
+
+/* ---------- 下部 ---------- */
+.bottom-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 0 6px 0 30px;
+}
+.hint {
+  margin: 0;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #a58a6c;
+}
+.speaker {
+  display: grid;
+  grid-template-columns: repeat(3, 6px);
+  gap: 5px;
+  transform: rotate(-22deg);
+  flex: none;
+}
+.speaker span {
+  width: 6px;
+  height: 14px;
+  border-radius: 3px;
+  background: #b9a77a;
+  box-shadow: inset 0 2px 2px rgba(0,0,0,.35), 0 1px 0 #fff;
+}
+
+/* ---------- あそびかた ---------- */
+.manual {
+  width: min(440px, 100%);
+  padding: 16px 20px;
+  border-radius: 18px;
+  background: rgba(255,255,255,.7);
+  border: 2px dashed #F9A8D4;
+  color: #6b4a52;
+}
+.manual h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  color: var(--pink-deep);
+}
+.manual ul {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: 13px;
+  line-height: 1.75;
+}
+.manual b { color: var(--pink-dark); }
+
+@media (max-width: 400px) {
+  .stage { padding-top: 46px; }
+  .console { padding: 14px 12px 14px; }
+  .logo-plate { margin: 0 16px 10px; }
+  .logo-sub { font-size: 21px; }
+  .bezel { padding: 7px 9px 8px; }
+  .controls { margin-top: 18px; padding: 0 2px; }
+  .dpad { grid-template-columns: repeat(3, 36px); grid-template-rows: repeat(3, 36px); }
+  .round-btn { width: 48px; height: 48px; }
+  .game-btns { gap: 12px; }
+  .hint { font-size: 8.5px; }
+  .bottom-row { padding-left: 18px; }
+}
