@@ -185,6 +185,8 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
     repeating-linear-gradient(-.6deg, rgba(255, 224, 180, .08) 0 2px, transparent 2px 17px),
     linear-gradient(#9a6236, #7b4924);
 }
+.notice { margin-bottom: 10px; padding: 6px 10px; border-radius: 8px; background: var(--sauce); color: var(--paper); font-size: 13px; line-height: 1.5; text-align: center; }
+.notice b { color: #fcd34d; font-weight: 900; }
 .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
 
 .act {
@@ -281,8 +283,8 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 /* ---------- 結果画面 ---------- */
 .result { max-width: 1000px; margin: 0 auto; padding: 14px 12px 40px; }
 .judge { display: grid; grid-template-columns: 1fr; justify-items: center; }
-.taisho { display: block; overflow: visible; width: min(64vw, 260px); margin-bottom: -2px; }
-.taisho-arm { transform-origin: 206px 180px; animation: tArm 1.4s ease-in-out infinite alternate; }
+.taisho { display: block; overflow: visible; width: min(60vw, 240px); margin-bottom: 14px; }
+.taisho-arm { transform-origin: 212px 198px; animation: tArm 1.4s ease-in-out infinite alternate; }
 @keyframes tArm { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
 .judge-right {
   width: 100%;
