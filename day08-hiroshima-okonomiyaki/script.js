@@ -297,10 +297,10 @@
     c.fillStyle = "#451a03"; c.beginPath(); c.roundRect(486, 30, 34, 50, 7); c.fill();
     c.fillStyle = "#dc2626"; c.beginPath(); c.moveTo(492, 30); c.lineTo(514, 30); c.lineTo(505, 12); c.lineTo(501, 12); c.fill();
     c.fillStyle = "#faf7f2"; c.fillRect(486, 46, 34, 20);
-    c.fillStyle = "#dc2626"; c.font = "700 13px 'Shippori Mincho',serif"; c.textAlign = "center"; c.fillText("ひろ", 503, 61);
+    c.fillStyle = "#dc2626"; c.fillRect(486, 53, 34, 6);
     // 青のり缶
     c.fillStyle = "#15803d"; c.fillRect(442, 44, 30, 36); c.fillStyle = "#d8dde2"; c.fillRect(440, 38, 34, 8);
-    c.fillStyle = "#fff"; c.font = "700 10px 'Zen Maru Gothic',sans-serif"; c.fillText("青のり", 457, 66);
+    c.fillStyle = "#fff"; c.font = "700 10px 'Zen Maru Gothic',sans-serif"; c.textAlign = "center"; c.fillText("青のり", 457, 66);
   }
 
   // ----- 重なりの描画 -----
