@@ -1227,12 +1227,12 @@
     say(f.mess, ["flip1", "pork"], "返したとき具が飛び散っとるで！ 生地と豚バラのつなぎで閉じ込めてから返すんよ。");
     say(!did("powder"), ["powder"], "魚粉を忘れとるで、香りが足りんのう！ あのパラリが、だしの決め手なんじゃ。");
     say(s.side.noodle && !f.mix, ["noodle", "merge"], "そばが鉄板のすみで寂しそうにしとるで！ 本体とちゃんと合体させたらんと。");
-    say(!did("noodle"), ["noodle", "merge"], "そばが入っとらんじゃないか！ 「肉玉そば」の、そばはどこ行ったんじゃ！");
+    say(!did("noodle"), ["noodle", "merge"], "そばが入っとらんじゃないか！ 「そば肉玉」の、そばはどこ行ったんじゃ！");
     say(f.mergeAir && did("noodle"), ["noodle", "merge"], "麺がないのに合体しとったで。エアー合体じゃのう。先にそばを炒めんさい。");
     say(s.side.egg && !covered.has("egg") && !f.mix, ["egg", "onEgg"], "卵が置いてけぼりじゃ！ 本体をのせてもらうんを、ずっと待っとるで。");
     say(!did("egg"), ["egg", "onEgg"], "卵がないのう。あの黄色い満月が出てこんと、なんか寂しいんよ。");
     say(f.eggAir && did("egg") && !covered.has("onEgg"), ["egg", "onEgg"], "卵を割る前にのせとったのう。せっかちさんか！");
-    say(!did("pork"), ["pork"], "肉がおらんで！ 肉玉そばの「肉」を忘れたらいけんじゃろ。");
+    say(!did("pork"), ["pork"], "肉がおらんで！ そば肉玉の「肉」を忘れたらいけんじゃろ。");
     say(!did("cabbage"), ["cabbage", "cut"], "キャベツがないじゃと！？ 広島のお好み焼きは、ほぼキャベツでできとるんで！");
     say(!did("toppings"), ["toppings"], "天かす・もやし・ねぎが抜けとる。地味じゃが、ええ仕事する連中なんよ。");
     say(did("flip1") && !did("flip2") && !covered.has("flip2"), ["flip2"], "最後の返しを忘れとるで。卵を上にして、お月さんを見せてやらんと！");
@@ -1249,13 +1249,13 @@
   function dishNameFor(s, r) {
     const f = s.flags;
     if (!s.done.length) return "本日の一品：熱々の鉄板（具なし）";
-    if (r.score === 100) return "本日の一品：正真正銘の肉玉そば";
+    if (r.score === 100) return "本日の一品：正真正銘のそば肉玉";
     if (f.mix) return "本日の一品：混ぜ焼き円盤・広島風味";
     if (s.layers.some((l) => l.t === "whole")) return "本日の一品：丸ごとキャベツのゴロゴロ焼き";
     if (!s.layers.length) return "本日の一品：すみっこだけ焼けた何か";
     if (f.rawSauce && !s.flips) return "本日の一品：ドロドロソース沼盛り";
     if (f.press) return "本日の一品：ぺったんこ圧縮焼き";
-    if (r.score >= 75) return "本日の一品：ほぼ肉玉そば";
+    if (r.score >= 75) return "本日の一品：ほぼ「そば肉玉」";
     return "本日の一品：へんてこ創作お好み焼き";
   }
 
