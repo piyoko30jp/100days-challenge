@@ -367,22 +367,23 @@
   const DRAW = {
     crepe(c, g, l) {
       if (g.H < 1) { // いちばん下：薄いクレープ
-        ell(c, g.cx, g.base + 2, g.R * 1.07, g.RY * 1.08, "#b8813b");
-        ell(c, g.cx, g.base - 1, g.R * 1.06, g.RY * 1.06, l.cooked ? "#e2b565" : "#f0d594");
+        ell(c, g.cx, g.base, g.R * 1.05, g.RY * 1.05, "#b8813b");
+        ell(c, g.cx, g.base - 1, g.R * 1.045, g.RY * 1.04, l.cooked ? "#e2b565" : "#f0d594");
         const gr = c.createRadialGradient(g.cx - 30, g.base - 18, 10, g.cx, g.base, g.R);
         gr.addColorStop(0, "#fdf1cd"); gr.addColorStop(0.8, "#f7e3ae"); gr.addColorStop(1, "#ecca85");
-        ell(c, g.cx, g.base - 3, g.R, g.RY, gr);
+        ell(c, g.cx, g.base - 1.5, g.R * 1.02, g.RY * 1.01, gr);
         c.strokeStyle = "rgba(214,170,96,.45)"; c.lineWidth = 2.5;
         for (let i = 1; i < 4; i++) { c.beginPath(); c.ellipse(g.cx, g.base - 3, g.R * i * 0.25, g.RY * i * 0.25, 0, 0.3 * i, 5.2 + 0.2 * i); c.stroke(); }
         bubbles(c, g, l.seed, 26, "rgba(190,140,70,.45)");
-        g.H += 4;
+        g.H += 1.5;
         return;
       }
-      g.H += 2;
+      g.H += 1;
       const cooked = l.cooked;
-      skirt(c, g, cooked ? 18 : 34, cooked ? "#d9a450" : "#f3dda2", l.seed, cooked ? 0.35 : 0.75, 1.03);
-      slab(c, g, 3, 0, cooked ? "#d9a450" : "#f3dda2", cooked ? ["#f9dfa0", "#dfac58"] : ["#fff6da", "#f3dda2"], 1.03);
-      g.H += 3;
+      // 薄皮：縁はほとんど垂らさず、厚みもごくわずかに
+      skirt(c, g, cooked ? 5 : 22, cooked ? "#d9a450" : "#f3dda2", l.seed, cooked ? 0.35 : 0.75, 1.03);
+      slab(c, g, 1, 0, cooked ? "#d9a450" : "#f3dda2", cooked ? ["#f9dfa0", "#dfac58"] : ["#fff6da", "#f3dda2"], 1.03);
+      g.H += 1;
       if (cooked) toast(c, g, l.seed, 34, "#a9662040"); else shine(c, g, 0.5);
     },
     powder(c, g, l) {
@@ -481,10 +482,10 @@
         g.H += 3;
         return;
       }
-      g.H += 2;
-      skirt(c, g, 22, edge, l.seed, 0.4, 1.03);
-      slab(c, g, 4, 0, edge, burnt ? ["#e6ab45", "#a9661c"] : ["#ffe27c", "#f8b62b"], 1.03);
-      g.H += 4;
+      g.H += 1;
+      skirt(c, g, 8, edge, l.seed, 0.4, 1.03);
+      slab(c, g, 1, 0, edge, burnt ? ["#e6ab45", "#a9661c"] : ["#ffe27c", "#f8b62b"], 1.03);
+      g.H += 1;
       marble(c, g, l.seed);
       toast(c, g, l.seed, burnt ? 40 : 14, burnt ? "#5d301066" : "#c9761a45");
     },
@@ -1212,7 +1213,7 @@
     const say = (cond, ids, text) => { if (cond) { out.push(text); ids.forEach((i) => covered.add(i)); } };
     say(reverse, RECIPE.map((r) => r.id), "ちいと待て、全部さかさまじゃ！ 逆再生しとるんか！？ ある意味、天才かもしれんのう…。");
     say(f.mix, [], "ボウルで混ぜたら関西風じゃけぇ！ 広島は混ぜずに「重ねる」んよ。まあ、それはそれでうまいんじゃがの。");
-    say(f.press, [], f.pressBare ? "何もない鉄板を押してどうするんじゃ！ 鉄板と力くらべしても勝てんで。" : "こりゃあ！ギュウギュウ押したらキャベツの空気が逃げるじゃろうが！ ふんわり蒸すんが命なんよ。");
+    say(f.press, [], f.pressBare ? "何もない鉄板を押してどうするんじゃ！ 鉄板と力くらべしても勝てんで。" : "こりゃあ！ 軽う押さえるんはええが、ギュウギュウはいけん！ キャベツの空気が逃げて、ふんわり蒸せんじゃろうが。");
     say(f.eggFirst, ["egg"], "いきなり卵を割る人がおるか！ 朝ごはんの目玉焼きになっとるで。卵は終盤までとっときんさい。");
     say(f.whole && !did("cut"), ["cut", "cabbage"], "キャベツが丸ごと転がっとるじゃないか！ ボウリングじゃないんじゃけえ。まず千切りにしんさい。");
     say(f.cutLate, ["cut", "cabbage"], "鉄板の上でキャベツ刻みよる人、初めて見たわ…。仕込みは焼く前に済ませとくもんじゃ。");
