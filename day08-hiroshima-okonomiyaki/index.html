@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Day 8 | 広島お好み焼き職人道場</title>
+  <meta name="description" content="見習い少女と一緒に、本場・広島のお好み焼き（肉玉そば）の重ね焼きに挑戦。順番を間違えても最後まで焼いて、大将に広島弁で採点してもらうクッキングゲーム。">
+  <meta name="theme-color" content="#1C1917">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;800&family=Shippori+Mincho:wght@700;800&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="topbar">
+    <a class="top-link" href="../index.html">← 作品一覧</a>
+    <div class="top-actions">
+      <button class="top-link" id="zukanBtn" type="button">称号図鑑 <span class="num" id="zukanCount">0/15</span></button>
+      <button class="top-link" id="muteBtn" type="button" aria-pressed="false">音 ON</button>
+    </div>
+  </nav>
+
+  <header class="noren">
+    <h1>広島お好み焼き<span>職人道場</span></h1>
+  </header>
+
+  <!-- ===== 調理画面 ===== -->
+  <main class="kitchen" id="kitchen">
+    <section class="stage" aria-label="鉄板">
+      <div class="talk">
+        <svg class="girl" id="girl" data-mood="idle" viewBox="0 0 220 200" role="img" aria-label="見習い少女">
+          <!-- ポニーテール -->
+          <g class="tail">
+            <path d="M158 62 C196 44 216 78 204 112 C198 132 184 142 178 148 C182 126 176 106 158 92Z" fill="#6B3A1E"/>
+            <path d="M166 70 C190 66 200 88 194 112" fill="none" stroke="#8F5430" stroke-width="4" stroke-linecap="round"/>
+          </g>
+          <path d="M150 58 l20 -10 l-2 18 l14 12 l-24 2z" fill="#B91C1C"/>
+          <!-- 後ろ髪 -->
+          <path d="M54 88 C50 40 80 22 110 22 C144 22 170 44 166 92 C166 118 158 132 150 138 L70 138 C60 130 54 112 54 88Z" fill="#6B3A1E"/>
+          <!-- 体 -->
+          <path d="M98 134 h24 v18 h-24z" fill="#F5CBA9"/>
+          <path d="M58 200 C58 166 76 152 98 149 Q110 158 122 149 C146 152 162 166 162 200Z" fill="#FAF7F2"/>
+          <path d="M98 149 Q110 162 122 149 L128 152 Q110 172 92 152Z" fill="#E7DCCB"/>
+          <!-- エプロン -->
+          <path d="M82 152 L88 172 H132 L138 152 L146 155 L144 200 H76 L74 155Z" fill="#15803D"/>
+          <path d="M88 172 H132" stroke="#0F6630" stroke-width="3"/>
+          <circle cx="110" cy="187" r="9" fill="#FAF7F2"/>
+          <text x="110" y="191.5" text-anchor="middle" font-size="12" font-weight="900" fill="#DC2626" font-family="'Zen Maru Gothic',sans-serif">好</text>
+          <!-- 腕とヘラ -->
+          <g class="arm-r">
+            <g transform="rotate(18 176 160)">
+              <rect x="172" y="132" width="7" height="34" rx="3" fill="#7C4A22"/>
+              <path d="M163 104 h25 l-4 30 h-17z" fill="#D6D9DE"/><path d="M163 104 h25 l-1 6 h-23z" fill="#F4F6F8"/>
+            </g>
+            <path d="M150 164 C158 178 168 178 174 166" fill="none" stroke="#FAF7F2" stroke-width="17" stroke-linecap="round"/>
+            <circle cx="174" cy="163" r="9" fill="#FFE0C7"/>
+          </g>
+          <g class="arm-l">
+            <path d="M70 166 C62 180 52 180 46 170" fill="none" stroke="#FAF7F2" stroke-width="17" stroke-linecap="round"/>
+            <circle cx="45" cy="167" r="9" fill="#FFE0C7"/>
+          </g>
+          <!-- 顔 -->
+          <circle cx="60" cy="100" r="9" fill="#F5CBA9"/><circle cx="160" cy="100" r="9" fill="#F5CBA9"/>
+          <path d="M62 88 C62 58 84 48 110 48 C136 48 158 58 158 88 C158 122 138 142 110 142 C82 142 62 122 62 88Z" fill="#FFE5D0"/>
+          <ellipse class="cheek" cx="76" cy="115" rx="10" ry="6.5" fill="#FB9A8C" opacity=".6"/>
+          <ellipse class="cheek" cx="144" cy="115" rx="10" ry="6.5" fill="#FB9A8C" opacity=".6"/>
+          <!-- 前髪 -->
+          <path d="M60 94 C58 62 74 46 110 46 C146 46 162 62 160 94 C154 88 150 78 148 68 C142 78 132 80 124 68 C116 82 98 82 92 68 C86 80 74 80 70 70 C70 80 66 90 60 94Z" fill="#7A4424"/>
+          <path d="M60 88 C56 104 60 116 64 122 C66 110 66 100 68 88Z" fill="#7A4424"/>
+          <path d="M160 88 C164 104 160 116 156 122 C154 110 154 100 152 88Z" fill="#7A4424"/>
+          <!-- 三角巾 -->
+          <path d="M52 68 C58 24 88 10 110 10 C134 10 162 24 168 68 C150 50 132 46 110 46 C88 46 70 50 52 68Z" fill="#DC2626"/>
+          <path d="M52 68 C70 50 88 46 110 46 C132 46 150 50 168 68 L166 58 C148 42 130 38 110 38 C90 38 72 42 54 58Z" fill="#B91C1C"/>
+          <g fill="#FFF3E6"><circle cx="84" cy="28" r="3.2"/><circle cx="108" cy="20" r="3.2"/><circle cx="134" cy="26" r="3.2"/><circle cx="96" cy="35" r="2.6"/><circle cx="122" cy="33" r="2.6"/><circle cx="148" cy="40" r="2.8"/><circle cx="70" cy="42" r="2.8"/></g>
+
+          <!-- 眉 -->
+          <g fill="none" stroke="#6B3A1E" stroke-width="3" stroke-linecap="round">
+            <g class="f idle happy sparkle"><path d="M80 84 Q87 79 94 83"/><path d="M126 83 Q133 79 140 84"/></g>
+            <g class="f panic cry dizzy think"><path d="M79 86 Q86 83 94 79"/><path d="M126 79 Q134 83 141 86"/></g>
+          </g>
+          <!-- 目 -->
+          <g class="f idle blink">
+            <ellipse cx="88" cy="101" rx="7.5" ry="10" fill="#3B1F12"/><ellipse cx="132" cy="101" rx="7.5" ry="10" fill="#3B1F12"/>
+            <circle cx="90.5" cy="97" r="3" fill="#fff"/><circle cx="134.5" cy="97" r="3" fill="#fff"/><circle cx="86" cy="105" r="1.6" fill="#fff"/><circle cx="130" cy="105" r="1.6" fill="#fff"/>
+          </g>
+          <g class="f think">
+            <ellipse cx="88" cy="101" rx="7.5" ry="10" fill="#3B1F12"/><ellipse cx="132" cy="101" rx="7.5" ry="10" fill="#3B1F12"/>
+            <circle cx="91" cy="95" r="3.4" fill="#fff"/><circle cx="135" cy="95" r="3.4" fill="#fff"/>
+          </g>
+          <g class="f happy" fill="none" stroke="#3B1F12" stroke-width="4.5" stroke-linecap="round"><path d="M79 104 Q88 92 97 104"/><path d="M123 104 Q132 92 141 104"/></g>
+          <g class="f sparkle">
+            <ellipse cx="88" cy="101" rx="10" ry="12" fill="#3B1F12"/><ellipse cx="132" cy="101" rx="10" ry="12" fill="#3B1F12"/>
+            <path d="M88 108 a7 5 0 0 0 7 -4 a9 9 0 0 1 -14 0 a7 5 0 0 0 7 4z" fill="#F59E0B"/><path d="M132 108 a7 5 0 0 0 7 -4 a9 9 0 0 1 -14 0 a7 5 0 0 0 7 4z" fill="#F59E0B"/>
+            <path d="M90 89 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z" fill="#fff"/><path d="M134 89 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z" fill="#fff"/>
+          </g>
+          <g class="f panic">
+            <circle cx="88" cy="101" r="11" fill="#fff" stroke="#3B1F12" stroke-width="3"/><circle cx="132" cy="101" r="11" fill="#fff" stroke="#3B1F12" stroke-width="3"/>
+            <circle cx="88" cy="102" r="3.4" fill="#3B1F12"/><circle cx="132" cy="102" r="3.4" fill="#3B1F12"/>
+          </g>
+          <g class="f cry">
+            <ellipse cx="88" cy="101" rx="9" ry="10" fill="#3B1F12"/><ellipse cx="132" cy="101" rx="9" ry="10" fill="#3B1F12"/>
+            <circle cx="91" cy="97" r="4" fill="#fff"/><circle cx="135" cy="97" r="4" fill="#fff"/><ellipse cx="86" cy="106" rx="4" ry="2.6" fill="#BAE6FD"/><ellipse cx="130" cy="106" rx="4" ry="2.6" fill="#BAE6FD"/>
+            <path class="tear" d="M78 108 q-7 10 0 14 q7 -4 0 -14z" fill="#7DD3FC"/><path class="tear" d="M142 108 q7 10 0 14 q-7 -4 0 -14z" fill="#7DD3FC"/>
+          </g>
+          <g class="f dizzy" fill="none" stroke="#3B1F12" stroke-width="2.8" stroke-linecap="round">
+            <path d="M88 101 q3 -3 4 1 q0 5 -5 5 q-7 -1 -6 -8 q2 -7 9 -6 q8 2 7 10 q-2 8 -10 8"/>
+            <path d="M132 101 q3 -3 4 1 q0 5 -5 5 q-7 -1 -6 -8 q2 -7 9 -6 q8 2 7 10 q-2 8 -10 8"/>
+          </g>
+          <!-- 口 -->
+          <path class="f idle" d="M102 121 Q110 129 118 121" fill="none" stroke="#9A3412" stroke-width="3.4" stroke-linecap="round"/>
+          <g class="f happy sparkle"><path d="M98 119 Q110 121 122 119 Q120 135 110 135 Q100 135 98 119Z" fill="#9F2D20"/><path d="M103 130 Q110 125 117 130 Q114 135 110 135 Q106 135 103 130Z" fill="#FB8A7A"/></g>
+          <ellipse class="f think" cx="110" cy="124" rx="4" ry="3.4" fill="#9F2D20"/>
+          <path class="f panic dizzy" d="M98 126 q4 -6 8 0 t8 0 t8 0" fill="none" stroke="#9A3412" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path class="f cry" d="M101 129 Q110 117 119 129 Q110 133 101 129Z" fill="#9F2D20"/>
+          <!-- 汗・きらめき -->
+          <g class="f panic dizzy cry"><path d="M170 78 q-8 12 0 17 q9 -5 0 -17z" fill="#7DD3FC"/><path d="M48 70 q-6 9 0 13 q7 -4 0 -13z" fill="#7DD3FC"/></g>
+          <g class="f sparkle twinkle" fill="#F59E0B"><path d="M36 60 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z"/><path d="M190 30 l2.4 6 6 2.4 -6 2.4 -2.4 6 -2.4 -6 -6 -2.4 6 -2.4z"/></g>
+        </svg>
+        <div class="bubble" id="bubble" aria-live="polite"><p id="bubbleText"></p></div>
+        <p class="steps"><span class="num" id="stepCount">0</span>手</p>
+      </div>
+      <div class="monitor"><canvas id="teppan" role="img" aria-label="鉄板の上のお好み焼き"></canvas></div>
+    </section>
+
+    <section class="counter" aria-label="調理アクション">
+      <div class="actions" id="actions"></div>
+      <div class="finish-row">
+        <button class="btn-ghost" id="resetBtn" type="button">最初から</button>
+        <button class="btn-finish" id="finishBtn" type="button">完成！大将に出す</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== 結果画面 ===== -->
+  <main class="result" id="result" hidden>
+    <section class="judge">
+      <div class="judge-left">
+        <svg class="taisho" id="taisho" data-mood="smile" viewBox="0 0 280 270" role="img" aria-label="Tシャツ姿の大将">
+          <!-- 体・黒Tシャツ -->
+          <path d="M46 270 C40 208 52 170 106 156 H174 C228 170 240 208 234 270Z" fill="#1F1F23"/>
+          <path d="M78 200 C74 224 76 248 80 270" fill="none" stroke="#36363C" stroke-width="4"/><path d="M202 200 C206 224 204 248 200 270" fill="none" stroke="#36363C" stroke-width="4"/>
+          <!-- ロゴ -->
+          <g font-family="'Shippori Mincho',serif" font-weight="800" text-anchor="middle">
+            <circle cx="140" cy="212" r="23" fill="none" stroke="#FAF7F2" stroke-width="2.6"/>
+            <text x="140" y="209" font-size="14" fill="#FAF7F2">鉄板</text><text x="140" y="225" font-size="14" fill="#F59E0B">ひろ丸</text>
+          </g>
+          <!-- 前掛け -->
+          <path d="M62 244 H218 L224 270 H58Z" fill="#451A03"/><path d="M60 240 H220 V248 H60Z" fill="#FAF7F2"/><path d="M60 244 H220" stroke="#DC2626" stroke-width="2"/>
+          <text x="140" y="265" text-anchor="middle" font-size="14" letter-spacing="3" font-weight="800" fill="#FAF7F2" font-family="'Shippori Mincho',serif">お好み焼</text>
+          <!-- 左腕（腰に手） -->
+          <path d="M62 186 C30 200 22 226 44 240 L66 250" fill="none" stroke="#DCA27A" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M72 166 C46 176 36 192 34 208 L62 218 C66 204 74 194 84 188Z" fill="#1F1F23"/>
+          <!-- 右腕とヘラ -->
+          <g class="taisho-arm">
+            <g transform="rotate(10 244 130)"><path d="M224 44 h42 l-6 48 h-30z" fill="#CBD0D6"/><path d="M224 44 h42 l-1.500 10 h-39z" fill="#F4F6F8"/><rect x="239" y="90" width="12" height="54" rx="5" fill="#7C4A22"/></g>
+            <path d="M218 190 C244 188 250 160 240 136" fill="none" stroke="#DCA27A" stroke-width="22" stroke-linecap="round"/>
+            <circle cx="240" cy="130" r="15" fill="#E5AF88"/><path d="M230 124 h20 M230 132 h20" stroke="#C48A62" stroke-width="2" stroke-linecap="round"/>
+            <path d="M200 164 C226 170 236 180 240 192 L222 212 C212 204 204 198 194 192Z" fill="#1F1F23"/>
+          </g>
+          <!-- 首とタオル -->
+          <path d="M116 136 h48 v30 q-24 14 -48 0z" fill="#D2976E"/>
+          <path d="M91 160 L113 170 L112 220 L86 222Z M189 160 L167 170 L168 214 L194 216Z" fill="#FFFFFF"/>
+          <path d="M87 208 l25 -1 M168 201 l25 1" stroke="#DC2626" stroke-width="4"/>
+          <path d="M104 149 C112 172 168 172 176 149 L191 160 C180 194 100 194 89 160Z" fill="#FFFFFF"/>
+          <path d="M98 162 C112 184 168 184 182 162" fill="none" stroke="#DDE1E6" stroke-width="3"/>
+          <!-- 顔 -->
+          <circle cx="82" cy="96" r="13" fill="#DCA27A"/><circle cx="198" cy="96" r="13" fill="#DCA27A"/>
+          <path d="M84 78 C84 44 108 34 140 34 C172 34 196 44 196 78 C198 122 180 154 140 154 C100 154 82 122 84 78Z" fill="#E9B58F"/>
+          <!-- ひげ剃りあと・あごひげ -->
+          <path d="M92 116 C98 146 120 154 140 154 C160 154 182 146 188 116 C176 130 160 126 140 126 C120 126 104 130 92 116Z" fill="#8A6A58" opacity=".3"/>
+          <path d="M128 146 q12 6 24 0 l-4 11 q-8 4 -16 0z" fill="#2A211D"/>
+          <!-- 短髪 -->
+          <path d="M80 84 C74 40 100 16 142 16 C184 16 206 42 200 84 C196 76 194 64 188 56 L178 60 L170 50 L158 58 L146 48 L134 58 L122 49 L112 59 L100 54 L92 60 C88 66 86 76 80 84Z" fill="#221A17"/>
+          <path d="M106 32 C118 24 134 22 148 24" fill="none" stroke="#4A3B34" stroke-width="4" stroke-linecap="round"/>
+          <path d="M136 100 q-6 14 4 15 q7 0 8 -4" fill="none" stroke="#B97A52" stroke-width="3.600" stroke-linecap="round"/>
+          <!-- 眉 -->
+          <g fill="none" stroke="#221A17" stroke-width="8" stroke-linecap="round">
+            <g class="f laugh smile"><path d="M100 76 Q112 68 124 75"/><path d="M156 75 Q168 68 180 76"/></g>
+            <g class="f wry"><path d="M100 80 L124 78"/><path d="M156 70 Q168 62 180 70"/></g>
+            <g class="f shock"><path d="M100 68 Q112 60 124 68"/><path d="M156 68 Q168 60 180 68"/></g>
+          </g>
+          <!-- 目 -->
+          <g class="f laugh" fill="none" stroke="#221A17" stroke-width="5" stroke-linecap="round"><path d="M102 95 Q112 84 122 95"/><path d="M158 95 Q168 84 178 95"/></g>
+          <g class="f smile wry"><ellipse cx="112" cy="92" rx="6" ry="7" fill="#221A17"/><ellipse cx="168" cy="92" rx="6" ry="7" fill="#221A17"/><circle cx="114" cy="89" r="2.200" fill="#fff"/><circle cx="170" cy="89" r="2.200" fill="#fff"/></g>
+          <g class="f shock"><circle cx="112" cy="92" r="12" fill="#fff" stroke="#221A17" stroke-width="3"/><circle cx="168" cy="92" r="12" fill="#fff" stroke="#221A17" stroke-width="3"/><circle cx="112" cy="92" r="3.500" fill="#221A17"/><circle cx="168" cy="92" r="3.500" fill="#221A17"/></g>
+          <!-- 口 -->
+          <g class="f laugh"><path d="M116 122 H164 Q162 146 140 146 Q118 146 116 122Z" fill="#7A1F16"/><path d="M118 122 H162 L161 129 H119Z" fill="#fff"/></g>
+          <path class="f smile" d="M118 124 Q140 142 162 124" fill="none" stroke="#7A1F16" stroke-width="5" stroke-linecap="round"/>
+          <path class="f wry" d="M122 132 Q136 126 144 131 T162 126" fill="none" stroke="#7A1F16" stroke-width="5" stroke-linecap="round"/>
+          <ellipse class="f shock" cx="140" cy="134" rx="13" ry="12" fill="#7A1F16"/>
+          <path class="f wry shock" d="M206 54 q-9 14 0 20 q10 -6 0 -20z" fill="#7DD3FC"/>
+        </svg>
+      </div>
+      <div class="judge-right">
+        <div class="scorebox">
+          <span class="score num" id="score">0</span><span class="score-unit">点</span>
+          <span class="newbest" id="newBest" hidden>自己ベスト！</span>
+          <p class="bestline">最高 <span class="num" id="bestScore">0</span> 点</p>
+        </div>
+        <div class="award" id="award">
+          <p class="award-label">授与された称号</p>
+          <p class="award-title" id="awardTitle"></p>
+          <p class="award-desc" id="awardDesc"></p>
+        </div>
+      </div>
+    </section>
+
+    <div class="result-cols">
+      <section class="dish">
+        <canvas id="dishCanvas" role="img" aria-label="焼き上がったお好み焼き"></canvas>
+        <p id="dishName"></p>
+      </section>
+      <section class="comments" aria-label="大将のひとこと"><h2>大将のひとこと</h2><ul id="commentList"></ul></section>
+    </div>
+
+    <section class="check">
+      <h2>手順の答え合わせ</h2>
+      <ol id="checkList"></ol>
+      <p class="legend"><span class="mk ok">○</span>順番どおり <span class="mk late">△</span>順番ちがい <span class="mk miss">×</span>やっていない</p>
+    </section>
+
+    <div class="result-actions">
+      <button class="btn-finish" id="againBtn" type="button">もう一度焼く</button>
+      <button class="btn-paper" id="modelBtn" type="button">正しい職人12ステップのお手本を見る</button>
+      <button class="btn-paper" id="zukanBtn2" type="button">称号図鑑を見る</button>
+    </div>
+  </main>
+
+  <dialog class="sheet" id="modelDialog" aria-labelledby="modelHead">
+    <div class="sheet-head"><h2 id="modelHead">職人12ステップのお手本</h2><button class="close" type="button" data-close>閉じる</button></div>
+    <p class="sheet-lead">広島のお好み焼きは「混ぜずに重ねる」のが肝。キャベツを蒸し焼きにして甘みを引き出すんよ。</p>
+    <ol class="model-list" id="modelList"></ol>
+  </dialog>
+
+  <dialog class="sheet" id="zukanDialog" aria-labelledby="zukanHead">
+    <div class="sheet-head"><h2 id="zukanHead">称号図鑑</h2><button class="close" type="button" data-close>閉じる</button></div>
+    <p class="sheet-lead">最高 <span class="num" id="zBest">0</span> 点 ／ 焼いた枚数 <span class="num" id="zPlays">0</span> 枚</p>
+    <ul class="zukan" id="zukanList"></ul>
+  </dialog>
+
+  <noscript>このゲームを遊ぶにはJavaScriptを有効にしてください。</noscript>
+  <script src="script.js"></script>
+</body>
+</html>
