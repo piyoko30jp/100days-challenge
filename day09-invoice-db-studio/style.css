@@ -87,6 +87,8 @@ fieldset legend + * { clear: both; }
   background: var(--accent-bg); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; font-size: 14px;
 }
 .notice p { flex: 1 1 320px; }
+.demo-notice { background: var(--amber-bg); }
+.demo-notice strong { display: block; }
 .notice.error { background: var(--red-bg); color: var(--red); display: block; }
 .seg { display: inline-flex; border: 1px solid var(--navy); border-radius: 6px; overflow: hidden; }
 .seg button { border: 0; background: #fff; padding: 8px 22px; min-height: 40px; font-weight: 500; }

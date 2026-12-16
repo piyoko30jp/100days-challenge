@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+JP:wght@400;600&family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body data-view="list">
   <aside class="side">
@@ -31,9 +31,13 @@
         <button type="button" class="btn primary" data-nav="new">新規作成</button>
       </header>
 
+      <div class="notice demo-notice">
+        <p><strong>これはデモ作品です。架空の情報でお試しください。</strong>入力した内容はこのブラウザの中だけに保存され、外部には送信されません。共有のPCでは、同じブラウザを使う人に内容が見えます。</p>
+      </div>
+
       <div class="notice" id="sampleNotice" hidden>
-        <p>いまは見本の会社情報が入っています。自社の情報を登録すると、帳票の発行元と振込先に反映されます。</p>
-        <button type="button" class="btn small" data-nav="settings">自社情報を登録</button>
+        <p>いまは見本の会社情報が入っています。書き換えると、帳票の発行元と振込先に反映されます。</p>
+        <button type="button" class="btn small" data-nav="settings">会社情報を変更</button>
       </div>
 
       <div class="card search">
