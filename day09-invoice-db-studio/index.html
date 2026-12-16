@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Day 9 | 請求・見積・納品書 一元管理スタジオ</title>
+  <meta name="description" content="各部署の請求書・見積書・納品書をまとめて管理。部署別の枝番を自動採番し、入金額や振込名義から該当の請求書を逆引きできる業務用データベースアプリ。">
+  <meta name="theme-color" content="#0F172A">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+JP:wght@400;600&family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body data-view="list">
+  <aside class="side">
+    <a class="side-back" href="../index.html">← 作品一覧</a>
+    <h1 class="brand">請求・見積・納品書<span>一元管理スタジオ</span></h1>
+    <nav class="nav" aria-label="メインメニュー">
+      <button type="button" data-nav="list">一覧・入金検索</button>
+      <button type="button" data-nav="new">新規作成</button>
+      <button type="button" data-nav="settings">マスタ・データ共有</button>
+    </nav>
+    <p class="side-note">データはこのブラウザの中だけに保存されます。外部には送信されません。</p>
+  </aside>
+
+  <main class="main">
+    <!-- ===== 一覧・検索 ===== -->
+    <section class="view" id="view-list" aria-labelledby="h-list">
+      <header class="view-head">
+        <h2 id="h-list">一覧・入金検索</h2>
+        <button type="button" class="btn primary" data-nav="new">新規作成</button>
+      </header>
+
+      <div class="notice" id="sampleNotice" hidden>
+        <p>いまは見本の会社情報が入っています。自社の情報を登録すると、帳票の発行元と振込先に反映されます。</p>
+        <button type="button" class="btn small" data-nav="settings">自社情報を登録</button>
+      </div>
+
+      <div class="card search">
+        <label class="search-label" for="q">通帳の入金額や振込名義から探す</label>
+        <div class="search-row">
+          <input type="search" id="q" autocomplete="off" placeholder="入金額・振込名義・取引先・件名・部署・担当者・枝番">
+          <button type="button" class="btn" id="clearBtn">条件をクリア</button>
+        </div>
+        <p class="examples" id="examples">例：
+          <button type="button" data-q="49500">49500</button>
+          <button type="button" data-q="ｱｵｿﾞﾗﾎｰﾙﾃﾞｲﾝｸﾞｽ">ｱｵｿﾞﾗﾎｰﾙﾃﾞｲﾝｸﾞｽ</button>
+          <button type="button" data-q="制作部">制作部</button>
+        </p>
+        <div class="filters">
+          <label>種別<select id="fType"></select></label>
+          <label>部署<select id="fDept"></select></label>
+          <label>発行月<select id="fMonth"></select></label>
+          <label>ステータス<select id="fStatus"></select></label>
+          <label>並び順<select id="fSort">
+            <option value="date">発行日が新しい順</option>
+            <option value="amount">金額が大きい順</option>
+            <option value="no">枝番順</option>
+          </select></label>
+        </div>
+      </div>
+
+      <p class="summary" id="summary" aria-live="polite"></p>
+      <div class="card list-card">
+        <table class="list">
+          <thead><tr>
+            <th>枝番 / 種別</th><th>取引先 / 件名</th><th>部署 / 担当</th><th class="r">金額</th><th>ステータス</th><th><span class="sr">操作</span></th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty" id="empty" hidden></div>
+      </div>
+    </section>
+
+    <!-- ===== 作成・編集 ===== -->
+    <section class="view" id="view-editor" aria-labelledby="h-editor" hidden>
+      <header class="view-head editor-head">
+        <div class="head-title">
+          <button type="button" class="btn ghost" data-nav="list">← 一覧へ</button>
+          <h2 id="h-editor"></h2>
+          <span class="dirty" id="dirty" hidden>未保存</span>
+        </div>
+        <div class="head-actions">
+          <button type="button" class="btn" id="saveBtn">保存</button>
+          <button type="button" class="btn primary" id="printBtn">印刷 / PDF保存</button>
+        </div>
+      </header>
+
+      <div class="typebar">
+        <div class="seg" id="typeSeg" role="group" aria-label="帳票の種別">
+          <button type="button" data-type="quote">見積書</button>
+          <button type="button" data-type="delivery">納品書</button>
+          <button type="button" data-type="invoice">請求書</button>
+        </div>
+        <div class="convert" id="convert"></div>
+      </div>
+      <div class="notice" id="typeNotice" hidden></div>
+      <div class="notice" id="issuerNotice" hidden>
+        <p>この帳票は発行時の自社情報を保持しています。現在のマスタとは内容が異なります。</p>
+        <button type="button" class="btn small" id="issuerRefresh">最新のマスタを反映</button>
+      </div>
+      <div class="notice error" id="formError" role="alert" hidden></div>
+
+      <div class="seg pane-seg" id="paneSeg" role="group" aria-label="表示の切り替え">
+        <button type="button" data-pane="form" aria-pressed="true">入力</button>
+        <button type="button" data-pane="preview" aria-pressed="false">プレビュー</button>
+      </div>
+
+      <div class="panes" data-pane="form" id="panes">
+        <form class="form" id="form" novalidate autocomplete="off">
+          <fieldset class="card">
+            <legend>発行情報</legend>
+            <div class="grid">
+              <label>部署<select data-f="deptCode" id="deptSel"></select></label>
+              <label>担当者<input data-f="staff" placeholder="例：山田"></label>
+              <label>発行日<input type="date" data-f="issueDate"></label>
+              <label data-only="invoice">お支払期限<input type="date" data-f="dueDate"></label>
+              <label data-only="quote">見積有効期限<input type="date" data-f="validUntil"></label>
+              <label class="wide">枝番
+                <span class="inline"><input data-f="no" class="num"><button type="button" class="btn small" id="autoNoBtn">自動採番</button></span>
+                <small id="noHint"></small>
+              </label>
+              <label>ステータス<select data-f="status" id="statusSel"></select></label>
+              <label id="paidWrap">入金日<input type="date" data-f="paidDate"></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="card">
+            <legend>取引先</legend>
+            <div class="grid">
+              <label>郵便番号<input data-f="clientZip" inputmode="numeric" placeholder="100-0000"></label>
+              <label>敬称<select data-f="honorific"><option>御中</option><option>様</option></select></label>
+              <label class="wide">取引先名<input data-f="clientName" list="clientList" placeholder="例：株式会社あおぞら商事"></label>
+              <label class="wide">振込人名義<input data-f="payer" placeholder="例：アオゾラショウジ（カ">
+                <small>入金検索に使います。帳票には印刷されません。</small></label>
+            </div>
+            <datalist id="clientList"></datalist>
+          </fieldset>
+
+          <fieldset class="card">
+            <legend>件名と明細</legend>
+            <div class="grid">
+              <label class="wide">件名<input data-f="subject" placeholder="例：地域情報番組 スポットCM放送料"></label>
+              <label>日付の列見出し<select data-f="dateLabel" id="dateLabelSel"></select></label>
+              <label>数量の列見出し<select data-f="qtyLabel" id="qtyLabelSel"></select></label>
+            </div>
+            <div id="items"></div>
+            <div class="items-foot">
+              <button type="button" class="btn small" id="addItem">行を追加</button>
+              <label class="rounding">端数処理<select data-f="rounding" id="roundingSel"></select></label>
+            </div>
+            <dl class="totals" id="totals"></dl>
+          </fieldset>
+
+          <fieldset class="card">
+            <legend>備考</legend>
+            <textarea data-f="note" rows="3" aria-label="備考" placeholder="帳票の備考欄に印刷されます"></textarea>
+            <label data-only="quote" class="terms">お支払条件<input data-f="terms" placeholder="例：納品月の翌月末 銀行振込"></label>
+          </fieldset>
+
+          <div class="form-foot">
+            <button type="button" class="btn danger" id="deleteBtn">この帳票を削除</button>
+          </div>
+        </form>
+
+        <div class="preview" id="preview">
+          <p class="fit-warn" id="fitWarn" hidden>文字量が多く、A4 1枚に収まりきりません。日付や備考の行数を減らしてください。</p>
+          <div class="sheet" id="sheet"><article class="paper" id="paper" aria-label="帳票プレビュー"></article></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== マスタ・データ共有 ===== -->
+    <section class="view" id="view-settings" aria-labelledby="h-settings" hidden>
+      <header class="view-head">
+        <h2 id="h-settings">マスタ・データ共有</h2>
+        <button type="button" class="btn primary" id="saveSettings">マスタを保存</button>
+      </header>
+      <div class="notice error" id="settingsError" role="alert" hidden></div>
+      <form id="settingsForm" novalidate autocomplete="off">
+        <div class="settings">
+          <fieldset class="card">
+            <legend>自社情報</legend>
+            <div class="grid">
+              <label class="wide">会社名<input data-s="company.name"></label>
+              <label class="wide">インボイス登録番号<input data-s="company.regNo" class="num" placeholder="T + 13桁の数字"></label>
+              <label>郵便番号<input data-s="company.zip"></label>
+              <label>TEL<input data-s="company.tel"></label>
+              <label class="wide">住所<textarea data-s="company.address" rows="2"></textarea></label>
+            </div>
+          </fieldset>
+          <fieldset class="card">
+            <legend>お振込先</legend>
+            <div class="grid">
+              <label>銀行名<input data-s="bank.name"></label>
+              <label>支店名<input data-s="bank.branch"></label>
+              <label>口座種別<select data-s="bank.type"><option>普通</option><option>当座</option></select></label>
+              <label>口座番号<input data-s="bank.number" class="num"></label>
+              <label class="wide">口座名義<input data-s="bank.holder"></label>
+            </div>
+          </fieldset>
+          <fieldset class="card">
+            <legend>部署と枝番コード</legend>
+            <div id="depts"></div>
+            <button type="button" class="btn small" id="addDept">部署を追加</button>
+            <p class="hint">コードは枝番の先頭になります（例：SL-202612-001）。変更しても作成済みの帳票の枝番は変わりません。</p>
+          </fieldset>
+          <fieldset class="card">
+            <legend>新規作成時の初期値</legend>
+            <div class="grid">
+              <label>日付の列見出し<select data-s="defaults.dateLabel" id="sDateLabel"></select></label>
+              <label>数量の列見出し<select data-s="defaults.qtyLabel" id="sQtyLabel"></select></label>
+              <label>端数処理<select data-s="defaults.rounding" id="sRounding"></select></label>
+              <label>お支払期限<select data-s="defaults.due">
+                <option value="nextEnd">翌月末</option><option value="days30">発行日の30日後</option><option value="none">設定しない</option>
+              </select></label>
+            </div>
+          </fieldset>
+        </div>
+      </form>
+      <div class="card share">
+        <h3>チームでのデータ共有とバックアップ</h3>
+        <p>書き出したJSONファイルを別のPCで読み込むと、各自の帳票を1つにまとめられます。ファイルには取引先名や口座情報が含まれるので、渡す相手にご注意ください。</p>
+        <div class="share-actions">
+          <button type="button" class="btn" id="exportBtn">JSONファイルを書き出す</button>
+          <button type="button" class="btn" id="importBtn">JSONファイルを読み込む</button>
+          <input type="file" id="importFile" accept=".json,application/json" hidden>
+          <button type="button" class="btn danger" id="clearDemo">デモ帳票を削除</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="dialog" id="dialog"><h3 id="dlgTitle"></h3><div id="dlgBody"></div><div class="dlg-actions" id="dlgActions"></div></dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script src="script.js?v=1"></script>
+</body>
+</html>
