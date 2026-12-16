@@ -1,5 +1,5 @@
 'use strict';
-/* Day 9: 部署別枝番付き 請求・見積・納品書 一元管理スタジオ */
+/* Day 9: 帳票スタジオ（請求書・見積書・納品書） */
 
 const STORE_KEY = 'day09-invoice-db';
 const APP_ID = 'day09-invoice-db-studio';
