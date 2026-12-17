@@ -79,7 +79,7 @@ const RANKS = ['運転士見習い', '単行運転士', '連接車運転士', '�
 
 const MARGIN = 0.35;      // 盤面の外周（マス単位）
 const ACCEL = 15;         // 発車の加速度（マス/秒²）
-const SAVE_KEY = 'day10-hiroden-puzzle';
+const SAVE_KEY = 'day10-hiroden-puzzle';   // 旧フォルダ名のまま。変えるとこれまでの記録が読めなくなる
 const FONT = '"Hiragino Sans","BIZ UDPGothic","Yu Gothic UI",Meiryo,sans-serif';
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 
