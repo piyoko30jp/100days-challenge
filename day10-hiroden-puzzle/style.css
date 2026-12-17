@@ -284,6 +284,27 @@ dialog h2 { font-size: 21px; line-height: 1.4; text-wrap: balance; }
 
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
+#btn-close { margin-top: 10px; font-size: 16px; }
+
+.help { margin: 12px 0 8px; text-align: left; counter-reset: help; }
+.help li { position: relative; padding: 0 0 12px 38px; font-size: 14px; line-height: 1.6; counter-increment: help; }
+.help li::before {
+  content: counter(help);
+  position: absolute;
+  left: 0;
+  top: 2px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+  background: var(--lamp);
+  border-radius: 50%;
+}
+.help b { display: block; font-size: 15px; }
+
 /* ---------- 自己記録 ---------- */
 .rec-total { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 12px 0; text-align: left; }
 .rec-total dt { font-size: 12px; line-height: 1.4; color: var(--ink-soft); }

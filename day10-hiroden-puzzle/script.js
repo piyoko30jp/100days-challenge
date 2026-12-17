@@ -376,7 +376,8 @@ function chooseSignals(trains, count, rnd) {
   return signals;
 }
 
-function startStage(index, withIntro, no = save.endless.no) {
+/** opening：'play' すぐ開始／'intro' 説明から／'menu' 盤面を背景にメニューから */
+function startStage(index, opening, no = save.endless.no) {
   const endless = index === ENDLESS;
   const st = endless ? makeEndless(no) : STAGES[index];
   save.mode = endless ? 'endless' : 'stage';
@@ -396,7 +397,7 @@ function startStage(index, withIntro, no = save.endless.no) {
   buildHits();
   buildGuide();
   updateStats();
-  if (withIntro) openIntro(); else begin();
+  if (opening === 'menu') openStages(); else if (opening === 'intro') openIntro(); else begin();
 }
 
 function begin() {
@@ -1097,8 +1098,9 @@ function openIntro() {
   $('intro-no').textContent = game.endless ? `第${game.no}便から` : `ステージ ${game.index + 1}`;
   $('intro-title').textContent = game.endless ? 'エンドレス運転' : st.name;
   $('intro-text').textContent = game.endless
-    ? '毎回新しい盤面が、終わりなく続きます。全車両を発車させると、自動で次の便へ。\n進み具合は保存されるので、いつやめても続きから遊べます。お手つきなしの連続記録にも挑戦してみてください。'
+    ? `${Object.keys(save.clears).length ? '' : '電車をタップすると、矢印の向きへ発車します。道が空いている電車から順に送り出しましょう。\n'}毎回新しい盤面が、終わりなく続きます。全車両を発車させると、自動で次の便へ。\n進み具合は保存されるので、いつやめても続きから遊べます。お手つきなしの連続記録にも挑戦してみてください。`
     : st.intro;
+  $('dlg-intro').returnValue = '';
   $('dlg-intro').showModal();
 }
 
@@ -1162,7 +1164,7 @@ function finishEndless() {
   startConfetti(round ? 200 : 60);
   const g = game;
   setTimeout(() => {
-    if (game === g && !document.querySelector('dialog[open]')) startStage(ENDLESS, false);
+    if (game === g && !document.querySelector('dialog[open]')) startStage(ENDLESS, 'play');
   }, round ? 2600 : 1700);
 }
 
@@ -1224,14 +1226,16 @@ function openStages() {
     if (c) info.append(`ベスト ${fmt(c.time)}`, document.createElement('br'), c.miss === 0 ? 'ノーミス達成' : `お手つき ${c.miss}回`);
     else info.textContent = unlocked(i) ? '未クリア' : `${i}をクリアで解放`;
     b.append(no, name, info);
-    b.addEventListener('click', () => { $('dlg-stages').close('picked'); startStage(i, true); });
+    b.addEventListener('click', () => { menuOpen = false; $('dlg-stages').close(); startStage(i, 'intro'); });
     li.append(b);
     return li;
   }));
   const e = save.endless;
   $('endless-info').textContent = e.no > 1 ? `第${e.no}便から・累計${e.trams}両・ノーミス最高${e.best}便連続` : '新しい盤面が終わりなく続きます';
   if (game.endless) $('btn-endless').setAttribute('aria-current', 'true'); else $('btn-endless').removeAttribute('aria-current');
-  $('dlg-stages').returnValue = '';
+  const fresh = !Object.keys(save.clears).length && e.no === 1;
+  $('btn-close').textContent = game.started ? '盤面に戻る' : fresh ? 'はじめる' : '続きから遊ぶ';
+  menuOpen = true;
   $('dlg-stages').showModal();
 }
 
@@ -1288,12 +1292,14 @@ $('btn-sound').addEventListener('click', () => {
   showSound();
   if (save.sound) Sound.bell(); else if (Sound.ac) Sound.ac.suspend().catch(() => {});
 });
-$('btn-retry').addEventListener('click', () => startStage(game.index, false, game.shown ? undefined : game.no));
-$('btn-endless').addEventListener('click', () => { $('dlg-stages').close('picked'); startStage(ENDLESS, true); });
+$('btn-retry').addEventListener('click', () => startStage(game.index, 'play', game.shown ? undefined : game.no));
+$('btn-endless').addEventListener('click', () => { menuOpen = false; $('dlg-stages').close(); startStage(ENDLESS, 'intro'); });
 $('btn-stages').addEventListener('click', openStages);
 $('btn-records').addEventListener('click', openRecords);
 $('btn-rec-close').addEventListener('click', () => $('dlg-records').close());
-$('btn-close').addEventListener('click', () => $('dlg-stages').close());
+$('btn-close').addEventListener('click', () => { $('dlg-stages').close(); leaveMenu(); });
+$('btn-help').addEventListener('click', () => $('dlg-help').showModal());
+$('btn-help-close').addEventListener('click', () => $('dlg-help').close());
 
 // close イベントは遅れて届くことがあるため、ボタンからは直接開始する（Escで閉じた場合は close 側で開始）
 function leaveIntro() {
@@ -1302,21 +1308,28 @@ function leaveIntro() {
   begin();
 }
 $('btn-start').addEventListener('click', () => { $('dlg-intro').close(); leaveIntro(); });
-$('dlg-intro').addEventListener('close', () => { if (!$('dlg-intro').open) leaveIntro(); });
-
-// 選ばずに閉じたときは元の画面へ戻す
-$('dlg-stages').addEventListener('close', () => {
-  if ($('dlg-stages').returnValue === 'picked') return;
-  if (!game.shown) resumeClock();
-  else if (game.endless) startStage(ENDLESS, false);
-  else $('dlg-clear').showModal();
+$('btn-intro-menu').addEventListener('click', () => { $('dlg-intro').close('menu'); openStages(); });
+$('dlg-intro').addEventListener('close', () => {
+  if (!$('dlg-intro').open && $('dlg-intro').returnValue !== 'menu') leaveIntro();
 });
+
+// 選ばずに閉じたときは元の画面へ戻す（ボタンからは直接、Escで閉じた場合は close 側で）
+let menuOpen = false;
+function leaveMenu() {
+  if (!menuOpen) return;
+  menuOpen = false;
+  if (!game.started) openIntro();
+  else if (!game.shown) resumeClock();
+  else if (game.endless) startStage(ENDLESS, 'play');
+  else $('dlg-clear').showModal();
+}
+$('dlg-stages').addEventListener('close', () => { if (!$('dlg-stages').open) leaveMenu(); });
 $('dlg-clear').addEventListener('cancel', (e) => e.preventDefault());
 $('btn-next').addEventListener('click', () => {
   $('dlg-clear').close();
-  startStage(game.index + 1, true);
+  startStage(game.index + 1, 'intro');
 });
-$('btn-again').addEventListener('click', () => { $('dlg-clear').close(); startStage(game.index, false); });
+$('btn-again').addEventListener('click', () => { $('dlg-clear').close(); startStage(game.index, 'play'); });
 
 // 画面に触れた時点で音声を使える状態にしておく（別アプリから戻ったときの復帰も兼ねる）
 for (const type of ['touchend', 'click', 'keydown']) {
@@ -1324,6 +1337,6 @@ for (const type of ['touchend', 'click', 'keydown']) {
 }
 
 showSound();
-// 続きから始める（全クリア後はエンドレス運転）
-startStage(save.mode === 'endless' ? ENDLESS : rankOf(save), true);
+// 続きの盤面を背景に、まずメニューを開く（全クリア後の続きはエンドレス運転）
+startStage(save.mode === 'endless' ? ENDLESS : rankOf(save), 'menu');
 new ResizeObserver(layout).observe($('board'));
