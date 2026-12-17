@@ -5,7 +5,7 @@
    盤面は N×N。四隅の2×2は街区（進入不可）で、残りの十字形が線路。
    車両は [種類, 列, 行, 向き]。2マス車両は左上のマスを列・行に書く。
    signals は { 出口の向き: 何両発車したら青になるか }。
-   全ステージ、最後の1両まで発車できることをソルバーで検証済み。
+   この5ステージは、最後の1両まで発車できることをソルバーで検証済み。
    ===================================================================== */
 const STAGES = [
   {
@@ -57,6 +57,8 @@ const STAGES = [
   },
 ];
 
+const ENDLESS = STAGES.length;   // 5ステージの次は、終わりのないエンドレス運転
+
 const TYPES = {
   twotone: { name: '広電ツートン', note: '650・700形風', len: 1, top: '#F4EFE0', bottom: '#1B5E3C', roof: '#c3c6b6', glass: '#33443f' },
   kyoto: { name: '元京都市電風', note: '1900形風', len: 1, top: '#F4EFE0', bottom: '#6E8F3D', roof: '#93a06c', glass: '#3a4436', band: '#D9AE3C' },
@@ -89,7 +91,11 @@ const ctx = canvas.getContext('2d');
 const save = loadSave();
 
 function loadSave() {
-  const base = { sound: true, clears: {}, title: RANKS[0] };
+  const base = {
+    sound: true, clears: {}, title: RANKS[0], mode: 'stage',
+    endless: { seed: 1 + Math.floor(Math.random() * 1e9), no: 1, trams: 0, streak: 0, best: 0, pace: 0 },
+    log: {},   // 日付ごとの [クリア数, 両数, お手つき, 時間ms]
+  };
   try {
     const d = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!d || typeof d !== 'object') return base;
@@ -99,6 +105,14 @@ function loadSave() {
       if (c && Number.isFinite(c.time) && Number.isFinite(c.miss)) base.clears[i + 1] = { time: c.time, miss: c.miss };
     });
     base.title = RANKS[rankOf(base)];
+    if (d.mode === 'endless') base.mode = 'endless';
+    for (const k of Object.keys(base.endless)) {
+      const v = d.endless && d.endless[k];
+      if (Number.isSafeInteger(v) && v >= (k === 'seed' || k === 'no' ? 1 : 0)) base.endless[k] = v;
+    }
+    for (const [day, v] of Object.entries(d.log || {})) {
+      if (/^\d{4}-\d\d-\d\d$/.test(day) && Array.isArray(v) && v.length === 4 && v.every((x) => Number.isFinite(x) && x >= 0)) base.log[day] = v;
+    }
   } catch { /* 保存できない環境でも遊べるようにする */ }
   return base;
 }
@@ -239,16 +253,143 @@ function blockerOf(g, t) {
   return s && !s.open ? { signal: s } : null;
 }
 
-function startStage(index, withIntro) {
-  const st = STAGES[index];
+/* ---------- エンドレス運転の盤面づくり ----------
+   「最後に出る電車」から逆順に置く。置く時点で前方が空いていれば、
+   逆にたどって必ず全車両が発車できる。候補を多めに作り、よく絡み合ったものを選ぶ。
+   便の番号と保存済みの種から決まるので、やり直しても再読み込みしても同じ盤面になる。 */
+const ENDLESS_THEMES = [['morning', '朝のダイヤ'], ['day', '昼のダイヤ'], ['evening', '夕方のダイヤ'], ['flower', '花まつりダイヤ']];
+
+/** 便が進むほど [盤面の大きさ, 単行の数, 連接の数, 信号の数] が増える。9便目以降は緩急をつけて繰り返す */
+function endlessLevel(no) {
+  const warm = [[6, 3, 3, 0], [6, 4, 4, 0], [7, 5, 5, 0], [7, 6, 5, 1], [7, 7, 6, 0], [7, 7, 6, 1], [8, 8, 8, 1], [7, 8, 7, 0]];
+  const loop = [[8, 9, 9, 2], [7, 7, 8, 1], [8, 10, 10, 0], [6, 4, 5, 1], [8, 10, 10, 1], [7, 8, 7, 1], [8, 10, 11, 2], [7, 6, 5, 0]];
+  return no <= warm.length ? warm[no - 1] : loop[(no - warm.length - 1) % loop.length];
+}
+
+function makeEndless(no) {
+  const [n, singles, doubles, lights] = endlessLevel(no);
+  const [theme, label] = ENDLESS_THEMES[(no - 1) % ENDLESS_THEMES.length];
+  const rnd = seeded(((save.endless.seed * 31 + no * 7919) % 2147483646) + 1);
+  for (let i = 0; i < 5; i++) rnd();
+
+  const spots = [];
+  for (const len of [1, 2]) {
+    for (const dir of Object.keys(DIRS)) {
+      const horiz = DIRS[dir].dx !== 0;
+      for (let lane = 2; lane < n - 2; lane++) {
+        for (let k = 0; k + len <= n; k++) {
+          const t = { x: horiz ? k : lane, y: horiz ? lane : k, dir, len };
+          t.cells = cellsOf(t).map(([x, y]) => y * n + x);
+          t.path = pathOf(t, n).map(([x, y]) => y * n + x);
+          spots.push(t);
+        }
+      }
+    }
+  }
+
+  let best = null;
+  for (let tries = 0; tries < 250; tries++) {
+    const trains = layTrains(spots, n, singles, doubles, rnd);
+    const score = trains ? tangle(trains) : -Infinity;
+    if (trains && (!best || score > best.score)) best = { score, trains };
+  }
+  const picks = { 1: shuffledTypes(1, rnd), 2: shuffledTypes(2, rnd) };
+  return {
+    name: `第${no}便 ${label}`, n, theme,
+    signals: chooseSignals(best.trains, lights, rnd),
+    trains: best.trains.map((t, i) => [picks[t.len][i % picks[t.len].length], t.x, t.y, t.dir]),
+  };
+}
+
+function shuffledTypes(len, rnd) {
+  return Object.keys(TYPES).filter((k) => TYPES[k].len === len).map((k) => [rnd(), k]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
+}
+
+/** 逆順に置いていく。満員で置けなくなったら、そこまでの車両数で盤面とする */
+function layTrains(spots, n, singles, doubles, rnd) {
+  const taken = new Uint8Array(n * n);
+  const passed = new Uint8Array(n * n);       // そのマスを通って出ていく電車の数
+  const left = { 1: singles, 2: doubles };
+  const out = [];
+  while (left[1] + left[2] > 0) {
+    const len = left[2] && (rnd() < 0.8 || !left[1]) ? 2 : 1;
+    const can = [];
+    let sum = 0;
+    for (const t of spots) {
+      if (t.len !== len || t.cells.some((c) => taken[c]) || t.path.some((c) => taken[c])) continue;
+      const w = 0.15 + t.cells.reduce((a, c) => a + passed[c], 0);   // 他の電車の行く手をふさぐ場所を優先
+      sum += w;
+      can.push([t, sum]);
+    }
+    left[len]--;
+    if (!can.length) continue;
+    const pick = rnd() * sum;
+    const t = can.find((c) => c[1] >= pick)[0];
+    out.push(t);
+    for (const c of t.cells) taken[c] = 1;
+    for (const c of t.path) passed[c]++;
+  }
+  return out.length >= (singles + doubles) * 0.8 ? out : null;
+}
+
+/** 発車できるものを順に送り出す。closed の向きは出られない扱い。送り出した段ごとの数を返す */
+function sweep(trains, closed = []) {
+  let rest = trains.slice();
+  const rounds = [];
+  for (;;) {
+    const taken = new Set(rest.flatMap((t) => t.cells));
+    const go = rest.filter((t) => !closed.includes(t.dir) && !t.path.some((c) => taken.has(c)));
+    if (!go.length) return rounds;
+    rounds.push(go.length);
+    rest = rest.filter((t) => !go.includes(t));
+  }
+}
+
+/** 絡み合いの点数：最初に動ける車両が少なく、待ちの連鎖が長く、交差で待つほど高い */
+function tangle(trains) {
+  const at = new Map(trains.flatMap((t) => t.cells.map((c) => [c, t])));
+  const rounds = sweep(trains);
+  let cross = 0;
+  for (const t of trains) {
+    const hit = t.path.find((c) => at.has(c));
+    if (hit !== undefined && (DIRS[at.get(hit).dir].dx === 0) !== (DIRS[t.dir].dx === 0)) cross++;
+  }
+  const dirs = Object.keys(DIRS).map((d) => trains.filter((t) => t.dir === d).length);
+  return cross * 1.6 + rounds.length * 1.6 - Math.abs(rounds[0] - 2) * 2 - Math.max(...dirs) * 0.8 - (Math.min(...dirs) === 0 ? 4 : 0);
+}
+
+/** その向きの電車を除いても発車できる両数までしか待たせないので、信号で詰むことはない */
+function chooseSignals(trains, count, rnd) {
+  const signals = {};
+  const dirs = Object.keys(DIRS)
+    .filter((d) => trains.filter((t) => t.dir === d).length >= 2)
+    .map((d) => [rnd(), d]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
+  const closed = dirs.slice(0, count);
+  let floor = 1;
+  while (closed.length) {
+    const most = sweep(trains, closed).reduce((a, b) => a + b, 0);
+    const dir = closed.shift();
+    if (most <= floor) continue;
+    signals[dir] = Math.min(most, floor + 1 + Math.floor(rnd() * 5));
+    floor = signals[dir] + 1;
+  }
+  return signals;
+}
+
+function startStage(index, withIntro, no = save.endless.no) {
+  const endless = index === ENDLESS;
+  const st = endless ? makeEndless(no) : STAGES[index];
+  save.mode = endless ? 'endless' : 'stage';
+  store();
+  $('banner').hidden = true;
   game = {
-    index, n: st.n, theme: st.theme,
+    index, endless, no, look: endless ? no + 4 : index, n: st.n, theme: st.theme,
     trains: st.trains.map(([type, x, y, dir]) => ({ type, x, y, dir, len: TYPES[type].len, gone: false, done: false, shake: 0, flash: 0 })),
     signals: Object.fromEntries(Object.entries(st.signals).map(([d, need]) => [d, { dir: d, need, open: false, anim: 0, flash: 0 }])),
     departed: 0, miss: 0, elapsed: 0, runFrom: null, started: false, over: false, shown: false, bubble: null,
   };
   stopConfetti();
-  $('stage-no').textContent = index + 1;
+  $('stage-no').textContent = endless ? '∞' : index + 1;
   $('stage-name').textContent = st.name;
   $('stage-name').style.fontSize = st.name.length > 13 ? '15px' : '';
   layout();
@@ -296,6 +437,7 @@ function tap(t) {
 
 function bump(g, t, b) {
   g.miss++;
+  if (g.endless) { save.endless.streak = 0; store(); }
   t.shake = 0.45;
   (b.train || b.signal).flash = 0.7;
   const { dx, dy } = DIRS[t.dir];
@@ -427,7 +569,7 @@ function seeded(seed) {
 function paintBackdrop(g, st) {
   const n = st.n;
   const size = g.canvas.width;
-  const rnd = seeded(77 + st.index * 13);
+  const rnd = seeded(77 + st.look * 13);
   const out = MARGIN * u;
   const a = 2 * u;
   const b = (n - 2) * u;
@@ -514,7 +656,7 @@ function paintCorners(g, st, rnd) {
     const ox = right ? far : 0;
     const oy = low ? far : 0;
     let x = ox + 0.2 * u;
-    for (const [wall, roof, w] of sets[(i + st.index) % 4]) {
+    for (const [wall, roof, w] of sets[(i + st.look) % 4]) {
       building(g, x, oy + 0.6 * u, w * u, 0.4 * u, 0.36 * u, wall, roof, st.theme === 'evening');
       x += (w + 0.14) * u;
     }
@@ -952,13 +1094,81 @@ function say(text) { $('live').textContent = text; }
 
 function openIntro() {
   const st = STAGES[game.index];
-  $('intro-no').textContent = `ステージ ${game.index + 1}`;
-  $('intro-title').textContent = st.name;
-  $('intro-text').textContent = st.intro;
+  $('intro-no').textContent = game.endless ? `第${game.no}便から` : `ステージ ${game.index + 1}`;
+  $('intro-title').textContent = game.endless ? 'エンドレス運転' : st.name;
+  $('intro-text').textContent = game.endless
+    ? '毎回新しい盤面が、終わりなく続きます。全車両を発車させると、自動で次の便へ。\n進み具合は保存されるので、いつやめても続きから遊べます。お手つきなしの連続記録にも挑戦してみてください。'
+    : st.intro;
   $('dlg-intro').showModal();
 }
 
+/** クリアした盤面を、きょうの記録に足す */
+function addLog() {
+  const d = new Date();
+  const day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((v) => String(v).padStart(2, '0')).join('-');
+  const row = save.log[day] || [0, 0, 0, 0];
+  save.log[day] = [row[0] + 1, row[1] + game.trains.length, row[2] + game.miss, row[3] + Math.round(game.elapsed)];
+}
+
+function openRecords() {
+  const e = save.endless;
+  const days = Object.entries(save.log).sort((a, b) => (a[0] < b[0] ? 1 : -1));
+  const sum = days.reduce((a, [, v]) => a.map((x, i) => x + v[i]), [0, 0, 0, 0]);
+  const cell = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+  const total = [
+    ['クリアした盤面', `${sum[0]}面`], ['送り出した電車', `${sum[1]}両`],
+    ['ノーミス最高', `${e.best}便連続`], ['いまのノーミス', `${e.streak}便連続`],
+    ['エンドレス', `${e.no - 1}便 達成`], ['最速ペース', e.pace ? `1両 ${(e.pace / 1000).toFixed(1)}秒` : 'まだなし'],
+  ];
+  $('rec-total').replaceChildren(...total.map(([k, v]) => {
+    const div = document.createElement('div');
+    div.append(cell('dt', k), cell('dd', v));
+    return div;
+  }));
+  $('rec-days').replaceChildren(...days.map(([day, v]) => {
+    const tr = document.createElement('tr');
+    const [y, m, d] = day.split('-').map(Number);
+    tr.append(cell('th', `${y}/${m}/${d}`), cell('td', `${v[0]}面`), cell('td', `${v[1]}両`), cell('td', `${v[2]}回`), cell('td', fmt(v[3])));
+    return tr;
+  }));
+  $('rec-table').hidden = !days.length;
+  $('rec-empty').hidden = days.length > 0;
+  $('dlg-records').showModal();
+}
+
+/** エンドレスはダイアログを挟まず、短い案内のあと次の便へ進む */
+function finishEndless() {
+  const e = save.endless;
+  const pace = Math.max(1, Math.round(game.elapsed / game.trains.length));
+  const fresh = [];
+  if (game.no === e.no) {
+    if (game.miss === 0 && e.streak + 1 > e.best && e.best > 0) fresh.push('ノーミス連続');
+    if (e.pace && pace < e.pace) fresh.push('最速ペース');
+    if (!e.pace || pace < e.pace) e.pace = pace;
+    e.no++;
+    e.trams += game.trains.length;
+    if (game.miss === 0) e.streak++;
+    e.best = Math.max(e.best, e.streak);
+    store();
+  }
+  const round = game.no % 10 === 0;
+  $('banner-title').textContent = round ? `${game.no}便 達成！` : `第${game.no}便 発車完了！`;
+  $('banner-note').textContent = round ? `これまでに${e.trams}両を送り出しました`
+    : fresh.length ? `自己記録更新：${fresh.join('・')}`
+    : e.streak >= 2 ? `ノーミス ${e.streak}便連続` : `タイム ${fmt(game.elapsed)}`;
+  $('banner').hidden = false;
+  say(`${$('banner-title').textContent} ${$('banner-note').textContent}`);
+  Sound.clear();
+  startConfetti(round ? 200 : 60);
+  const g = game;
+  setTimeout(() => {
+    if (game === g && !document.querySelector('dialog[open]')) startStage(ENDLESS, false);
+  }, round ? 2600 : 1700);
+}
+
 function finish() {
+  addLog();
+  if (game.endless) { finishEndless(); return; }
   const no = game.index + 1;
   const last = no === STAGES.length;
   const time = Math.round(game.elapsed);
@@ -985,7 +1195,7 @@ function finish() {
   } else {
     award.textContent = time < old.time ? 'ベストタイムを更新しました。' : 'おつかれさまでした。';
   }
-  $('btn-next').textContent = last ? 'ステージ選択へ' : '次のステージへ';
+  $('btn-next').textContent = last ? 'エンドレス運転へ' : '次のステージへ';
   Sound.clear();
   startConfetti(last ? 220 : 110);
   const g = game;
@@ -1018,6 +1228,9 @@ function openStages() {
     li.append(b);
     return li;
   }));
+  const e = save.endless;
+  $('endless-info').textContent = e.no > 1 ? `第${e.no}便から・累計${e.trams}両・ノーミス最高${e.best}便連続` : '新しい盤面が終わりなく続きます';
+  if (game.endless) $('btn-endless').setAttribute('aria-current', 'true'); else $('btn-endless').removeAttribute('aria-current');
   $('dlg-stages').returnValue = '';
   $('dlg-stages').showModal();
 }
@@ -1075,8 +1288,11 @@ $('btn-sound').addEventListener('click', () => {
   showSound();
   if (save.sound) Sound.bell(); else if (Sound.ac) Sound.ac.suspend().catch(() => {});
 });
-$('btn-retry').addEventListener('click', () => startStage(game.index, false));
+$('btn-retry').addEventListener('click', () => startStage(game.index, false, game.shown ? undefined : game.no));
+$('btn-endless').addEventListener('click', () => { $('dlg-stages').close('picked'); startStage(ENDLESS, true); });
 $('btn-stages').addEventListener('click', openStages);
+$('btn-records').addEventListener('click', openRecords);
+$('btn-rec-close').addEventListener('click', () => $('dlg-records').close());
 $('btn-close').addEventListener('click', () => $('dlg-stages').close());
 
 // close イベントは遅れて届くことがあるため、ボタンからは直接開始する（Escで閉じた場合は close 側で開始）
@@ -1091,12 +1307,14 @@ $('dlg-intro').addEventListener('close', () => { if (!$('dlg-intro').open) leave
 // 選ばずに閉じたときは元の画面へ戻す
 $('dlg-stages').addEventListener('close', () => {
   if ($('dlg-stages').returnValue === 'picked') return;
-  if (game.shown) $('dlg-clear').showModal(); else resumeClock();
+  if (!game.shown) resumeClock();
+  else if (game.endless) startStage(ENDLESS, false);
+  else $('dlg-clear').showModal();
 });
 $('dlg-clear').addEventListener('cancel', (e) => e.preventDefault());
 $('btn-next').addEventListener('click', () => {
   $('dlg-clear').close();
-  if (game.index + 1 < STAGES.length) startStage(game.index + 1, true); else openStages();
+  startStage(game.index + 1, true);
 });
 $('btn-again').addEventListener('click', () => { $('dlg-clear').close(); startStage(game.index, false); });
 
@@ -1106,6 +1324,6 @@ for (const type of ['touchend', 'click', 'keydown']) {
 }
 
 showSound();
-// 続きのステージから始める（全クリア後は最初から）
-startStage(rankOf(save) % STAGES.length, true);
+// 続きから始める（全クリア後はエンドレス運転）
+startStage(save.mode === 'endless' ? ENDLESS : rankOf(save), true);
 new ResizeObserver(layout).observe($('board'));

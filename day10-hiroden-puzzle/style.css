@@ -162,6 +162,20 @@ h1 span { display: inline-block; }
 }
 .hits button:focus-visible { outline: 3px solid #fff; outline-offset: -2px; box-shadow: inset 0 0 0 5px #1b2420; }
 
+/* エンドレスの便と便のあいだの案内 */
+.banner {
+  position: absolute;
+  inset: 50% 0 auto;
+  translate: 0 -50%;
+  padding: 14px 12px;
+  background: var(--ink);
+  color: var(--cream);
+  text-align: center;
+}
+.banner[hidden] { display: none; }
+.banner b { display: block; font-size: 22px; line-height: 1.4; color: var(--lamp); }
+.banner span { font-size: 14px; }
+
 /* ---------- 車両図鑑 ---------- */
 .guide { margin-top: 14px; }
 .guide h2 { margin: 0 4px 6px; font-size: 13px; color: var(--ink-soft); }
@@ -248,6 +262,40 @@ dialog h2 { font-size: 21px; line-height: 1.4; text-wrap: balance; }
 .stage-list button[aria-current="true"] { border: 2px solid var(--green); }
 .stage-list button:disabled { cursor: default; background: transparent; color: var(--ink-soft); }
 .stage-list button:disabled i { background: #9aa39c; }
+
+.endless {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 58px;
+  padding: 8px 12px 8px 8px;
+  text-align: left;
+  color: var(--cream);
+  background: var(--ink);
+  border: 0;
+  border-radius: 10px;
+}
+.endless i { font-size: 26px; line-height: 1; font-style: normal; text-align: center; color: var(--lamp); }
+.endless b { display: block; font-size: 15px; line-height: 1.4; }
+.endless small { display: block; font-size: 12px; line-height: 1.4; }
+.endless[aria-current="true"] { outline: 2px solid var(--green); outline-offset: 2px; }
+
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* ---------- 自己記録 ---------- */
+.rec-total { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 12px 0; text-align: left; }
+.rec-total dt { font-size: 12px; line-height: 1.4; color: var(--ink-soft); }
+.rec-total dd { font-size: 17px; line-height: 1.4; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rec-scroll { max-height: 34dvh; overflow-y: auto; border-block: 1px solid var(--line); }
+.rec-scroll table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.rec-scroll table[hidden] { display: none; }
+.rec-scroll th, .rec-scroll td { padding: 6px 2px; text-align: right; font-weight: 400; white-space: nowrap; }
+.rec-scroll th:first-child { text-align: left; }
+.rec-scroll thead th { position: sticky; top: 0; font-size: 11px; color: var(--ink-soft); background: var(--card); }
+.rec-scroll p { padding: 14px 4px; font-size: 13px; }
+.rec-note { margin-top: 10px; font-size: 11px; text-align: left; color: var(--ink-soft); }
 
 #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
