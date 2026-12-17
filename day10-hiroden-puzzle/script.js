@@ -60,7 +60,7 @@ const STAGES = [
 const ENDLESS = STAGES.length;   // 5ステージの次は、終わりのないエンドレス運転
 
 const TYPES = {
-  twotone: { name: '広電ツートン', note: '650・700形風', len: 1, top: '#F4EFE0', bottom: '#1B5E3C', roof: '#c3c6b6', glass: '#33443f' },
+  twotone: { name: '緑のツートン', note: '650・700形風', len: 1, top: '#F4EFE0', bottom: '#1B5E3C', roof: '#c3c6b6', glass: '#33443f' },
   kyoto: { name: '元京都市電風', note: '1900形風', len: 1, top: '#F4EFE0', bottom: '#6E8F3D', roof: '#93a06c', glass: '#3a4436', band: '#D9AE3C' },
   retro: { name: 'レトログリーン', note: '旧型車両風', len: 1, top: '#1E4D36', bottom: '#1E4D36', roof: '#39694f', glass: '#e9dfb4', band: '#D9AE3C' },
   apex: { name: 'グリーンムーバー APEX風', note: '5200形風', len: 2, modern: true, top: '#FFFFFF', bottom: '#00A859', roof: '#eef3f0', glass: '#1F2937' },
