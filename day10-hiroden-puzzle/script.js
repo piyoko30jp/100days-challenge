@@ -116,11 +116,16 @@ const unlocked = (i) => i === 0 || Boolean(save.clears[i]);
 const Sound = {
   ac: null,
   out: null,
+  /** iPhoneの消音モードでも鳴るよう、音ONの間だけ「再生」扱いにする */
+  session() {
+    try { if (navigator.audioSession) navigator.audioSession.type = save.sound ? 'playback' : 'auto'; } catch { /* 非対応 */ }
+  },
   wake() {
     if (!save.sound) return null;
     if (!this.ac) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
+      this.session();
       this.ac = new AC();
       this.out = this.ac.createDynamicsCompressor();
       const vol = this.ac.createGain();
@@ -129,6 +134,16 @@ const Sound = {
     }
     if (this.ac.state !== 'running') this.ac.resume().catch(() => {});
     return this.ac;
+  },
+  /** スマホでは再開に時間がかかるため、動き出してから音を予約する */
+  play(notes) {
+    const ac = this.wake();
+    if (!ac) return;
+    if (ac.state === 'running') { notes(ac); return; }
+    const asked = performance.now();
+    ac.resume().then(() => {
+      if (save.sound && performance.now() - asked < 1500) notes(ac);
+    }).catch(() => {});
   },
   tone(freq, at, dur, peak, type = 'sine', attack = 0.004) {
     const ac = this.ac;
@@ -145,47 +160,50 @@ const Sound = {
     o.stop(t + dur + 0.02);
   },
   bell() {                      // チンチン♪
-    if (!this.wake()) return;
-    for (const at of [0, 0.19]) {
-      [[1568, 0.22, 0.75], [3140, 0.1, 0.5], [4240, 0.07, 0.32], [6300, 0.035, 0.16]]
-        .forEach(([f, v, d]) => this.tone(f, at, d, v));
-    }
+    this.play(() => {
+      for (const at of [0, 0.19]) {
+        [[1568, 0.22, 0.75], [3140, 0.1, 0.5], [4240, 0.07, 0.32], [6300, 0.035, 0.16]]
+          .forEach(([f, v, d]) => this.tone(f, at, d, v));
+      }
+    });
   },
   horn() {                      // ファ〜ン
-    const ac = this.wake();
-    if (!ac) return;
-    const t = ac.currentTime;
-    const lp = ac.createBiquadFilter();
-    const g = ac.createGain();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(500, t);
-    lp.frequency.linearRampToValueAtTime(1300, t + 0.1);
-    lp.frequency.linearRampToValueAtTime(600, t + 0.5);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.2, t + 0.05);
-    g.gain.setValueAtTime(0.2, t + 0.26);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.58);
-    lp.connect(g).connect(this.out);
-    for (const f of [349, 440, 351.5]) {
-      const o = ac.createOscillator();
-      o.type = 'sawtooth';
-      o.frequency.setValueAtTime(f, t);
-      o.frequency.linearRampToValueAtTime(f * 0.97, t + 0.58);
-      o.connect(lp);
-      o.start(t);
-      o.stop(t + 0.6);
-    }
-    this.tone(95, 0, 0.14, 0.4);   // ゴツン
+    this.play((ac) => {
+      const t = ac.currentTime;
+      const lp = ac.createBiquadFilter();
+      const g = ac.createGain();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(500, t);
+      lp.frequency.linearRampToValueAtTime(1300, t + 0.1);
+      lp.frequency.linearRampToValueAtTime(600, t + 0.5);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.2, t + 0.05);
+      g.gain.setValueAtTime(0.2, t + 0.26);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.58);
+      lp.connect(g).connect(this.out);
+      for (const f of [349, 440, 351.5]) {
+        const o = ac.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(f, t);
+        o.frequency.linearRampToValueAtTime(f * 0.97, t + 0.58);
+        o.connect(lp);
+        o.start(t);
+        o.stop(t + 0.6);
+      }
+      this.tone(95, 0, 0.14, 0.4);   // ゴツン
+    });
   },
   signal() {                    // ピピッ！
-    if (!this.wake()) return;
-    this.tone(2093, 0.3, 0.09, 0.14, 'square');
-    this.tone(2093, 0.43, 0.15, 0.14, 'square');
+    this.play(() => {
+      this.tone(2093, 0.3, 0.09, 0.14, 'square');
+      this.tone(2093, 0.43, 0.15, 0.14, 'square');
+    });
   },
   clear() {
-    if (!this.wake()) return;
-    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, i * 0.13, 0.7, 0.2, 'triangle'));
-    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f) => this.tone(f, 0.58, 1.9, 0.13, 'triangle', 0.02));
+    this.play(() => {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, i * 0.13, 0.7, 0.2, 'triangle'));
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f) => this.tone(f, 0.58, 1.9, 0.13, 'triangle', 0.02));
+    });
   },
 };
 
@@ -1053,6 +1071,7 @@ function showSound() {
 $('btn-sound').addEventListener('click', () => {
   save.sound = !save.sound;
   store();
+  Sound.session();
   showSound();
   if (save.sound) Sound.bell(); else if (Sound.ac) Sound.ac.suspend().catch(() => {});
 });
@@ -1080,6 +1099,11 @@ $('btn-next').addEventListener('click', () => {
   if (game.index + 1 < STAGES.length) startStage(game.index + 1, true); else openStages();
 });
 $('btn-again').addEventListener('click', () => { $('dlg-clear').close(); startStage(game.index, false); });
+
+// 画面に触れた時点で音声を使える状態にしておく（別アプリから戻ったときの復帰も兼ねる）
+for (const type of ['touchend', 'click', 'keydown']) {
+  document.addEventListener(type, () => { if (!Sound.ac || Sound.ac.state !== 'running') Sound.wake(); }, { capture: true, passive: true });
+}
 
 showSound();
 // 続きのステージから始める（全クリア後は最初から）
