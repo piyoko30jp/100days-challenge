@@ -808,13 +808,20 @@
     ctx.stroke();
 
     if (m.grid) {
-      // 読む順番の小さな番号
+      // 読む順番の番号バッジ（左下）
+      const br = 17, bx = 12 + br, by = h - 12 - br;
+      ctx.beginPath();
+      ctx.arc(bx, by, br + 3, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
       ctx.fillStyle = INK;
-      ctx.font = `700 13px ${FONT}`;
-      ctx.textAlign = 'right';
-      ctx.globalAlpha = 0.55;
-      ctx.fillText(String(idx + 1), w - 9, h - 12);
-      ctx.globalAlpha = 1;
+      ctx.fill();
+      ctx.fillStyle = '#FFF1B8';
+      ctx.font = `900 20px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(String(idx + 1), bx, by + 1);
     }
     ctx.restore();
   }
