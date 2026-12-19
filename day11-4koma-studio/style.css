@@ -1,13 +1,13 @@
 :root {
   color-scheme: light;
-  --paper: #fbfaf5;
+  --paper: #fff9fc;
   --card: #ffffff;
   --ink: #17171c;
   --muted: #6b6f78;
-  --yellow: #ffd93b;
-  --yellow-soft: #fff3b8;
-  --cyan: #2cc4e4;
-  --cyan-soft: #d9f4fb;
+  --yellow: #ffc2de;
+  --yellow-soft: #ffe9f3;
+  --cyan: #b9a4ff;
+  --cyan-soft: #efe9ff;
   --line: #17171c;
   --font: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
   --topbar-h: 60px;
@@ -102,8 +102,8 @@ small { font-weight: 500; color: var(--muted); }
   display: flex; flex-direction: column;
   padding: 18px;
   background:
-    radial-gradient(circle, rgba(44,196,228,.22) 1.6px, transparent 2px) 0 0 / 14px 14px,
-    #eefafd;
+    radial-gradient(circle, rgba(185,164,255,.3) 1.6px, transparent 2px) 0 0 / 14px 14px,
+    #f7f2ff;
 }
 .stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
 #cv {
@@ -163,7 +163,7 @@ input::placeholder { color: #a5a8b0; }
 
 /* ---------- characters ---------- */
 .char-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.char-card { border: 2px dashed var(--line); border-radius: 12px; padding: 12px; background: #fffdf2; }
+.char-card { border: 2px dashed var(--line); border-radius: 12px; padding: 12px; background: #fff5fa; }
 .char-card h3 { margin: 0 0 8px; font-size: 14px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
 .badge {
   display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
