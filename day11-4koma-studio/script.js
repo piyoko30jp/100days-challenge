@@ -8,6 +8,7 @@
   // ---------- 定数 ----------
   const STORAGE_KEY = 'okame4koma.v1';
   const CHAR_KEY = 'okame4koma.char.v1';
+  const ITEM_KEY = (i) => `okame4koma.item.v1.${i}`;
   const SHEET_SRC = 'assets/cockatiel_sheet.png';
   const FONT = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Meiryo", sans-serif';
   const INK = '#4A3728';
@@ -38,6 +39,21 @@
     { id: 'dusk', label: '夕暮れ（回想）', cls: 'sw-dusk' },
     { id: 'focus', label: '集中線', cls: 'sw-focus' },
     { id: 'gloom', label: '縦線（しょんぼり）', cls: 'sw-gloom' },
+    { id: 'mint', label: 'やわらかいミント（爽やか）', cls: 'sw-mint' },
+    { id: 'pink', label: '淡いピンク（ごほうび）', cls: 'sw-pink' },
+    { id: 'dots', label: 'ドット柄（ポップ）', cls: 'sw-dots' },
+    { id: 'stripe', label: '斜めストライプ（リズム）', cls: 'sw-stripe' },
+  ];
+  const BUBBLES = [
+    { id: 'round', label: '丸' }, { id: 'cloud', label: 'もくもく' },
+    { id: 'spiky', label: 'ギザギザ' }, { id: 'square', label: '四角' },
+  ];
+  const ITEM_POS = [
+    { id: 'tl', label: '左上' }, { id: 'tr', label: '右上' }, { id: 'center', label: '中央（主役）' },
+    { id: 'bl', label: '左下' }, { id: 'br', label: '右下' },
+  ];
+  const ITEM_STYLES = [
+    { id: 'plain', label: 'そのまま' }, { id: 'sticker', label: '白フチステッカー' }, { id: 'card', label: '角丸カード' },
   ];
   const STAGES = [
     { kanji: '起', name: '日常のひとコマ', hint: 'ふとした瞬間や、季節の気づきから静かに始める' },
@@ -45,9 +61,21 @@
     { kanji: '転', name: 'ちいさな発見', hint: '商品・サービスとのさりげない出会い（売り込みすぎない）' },
     { kanji: '結', name: '余韻・オチ', hint: 'ちょっと嬉しくなった変化や、クスッとするオチ' },
   ];
-  const STAMPS = ['ふぅ…', 'ハッ！', 'ぽかぽか', 'あ…', 'ほっこり', 'きらーん', 'ドキッ', 'じーん'];
+  const STAMPS = ['ふぅ…', 'ハッ！', 'ぽかぽか', 'あ…', 'ほっこり', 'きらーん', 'ドキッ', 'じーん',
+    'キラキラ', 'もぐもぐ', 'なるほど！', 'すっきり', 'じわ〜', 'わぁ！'];
 
-  const p = (expr, pos, size, bg, narration, dialogue, stamp) => ({ expr, pos, size, bg, narration, dialogue, stamp });
+  const defaultItem = () => ({ on: true, pos: 'br', size: 45, style: 'sticker' });
+  const p = (expr, pos, size, bg, narration, dialogue, stamp, bubble = 'round') =>
+    ({ expr, pos, size, bg, narration, dialogue, stamp, bubble, item: defaultItem() });
+
+  function normalizePanel(pn) {
+    const d = p('normal', 'center', 'bust', 'white', '', '', '');
+    const out = Object.assign(d, pn || {});
+    out.item = Object.assign(defaultItem(), (pn && pn.item) || {});
+    if (!BUBBLES.some((b) => b.id === out.bubble)) out.bubble = 'round';
+    if (!BGS.some((b) => b.id === out.bg)) out.bg = 'white';
+    return out;
+  }
 
   const TEMPLATES = [
     {
@@ -94,6 +122,50 @@
         p('normal', 'center', 'long', 'white', 'トントン、と1分', 'ピンチのあとのほうが、ちょっと得意げ', 'ほっこり'),
       ],
     },
+    {
+      name: '週末のごほうび・お取り寄せ', tag: 'お取り寄せ・スイーツ系イメージ',
+      title: '金曜日のごほうび',
+      credit: { provider: '提供：ことり洋菓子店', memo: '作中のケーキ：冷凍でお届けする「ひとくちチーズケーキ」', sns: '@kotori_sweets' },
+      panels: [
+        p('relax', 'center', 'long', 'dusk', '金曜日の夜。今週もよくがんばった', '…なにか、ごほうびほしいなぁ', 'ふぅ…', 'cloud'),
+        p('worry', 'left', 'bust', 'gloom', 'コンビニに行くのも、ちょっとめんどう', 'でも甘いもの…食べたい…', '', 'cloud'),
+        p('idea', 'right', 'bust', 'focus', '先週お取り寄せしたチーズケーキ', '冷凍庫に入れてたんだった！', 'ハッ！', 'spiky'),
+        p('happy', 'center', 'bust', 'pink', '解凍して30分', '来週も、がんばれる気がする', 'もぐもぐ'),
+      ],
+    },
+    {
+      name: '季節の変わり目・ケア／美容', tag: 'ケア・美容系イメージ',
+      title: '季節の変わり目のゆらぎ',
+      credit: { provider: '提供：ことりコスメ', memo: '作中のクリーム：ゆずの香りの保湿クリーム「ゆずほわ」', sns: '@kotori_cosme' },
+      panels: [
+        p('normal', 'center', 'long', 'mint', '朝晩、すこし肌寒くなってきた', 'もう秋のにおいがする', ''),
+        p('worry', 'left', 'bust', 'gloom', '鏡を見て', '…なんだか肌がカサカサ？', 'あ…', 'cloud'),
+        p('idea', 'right', 'bust', 'cream', 'すすめられた、ゆずの保湿クリーム', '香りだけでも、気分が上がるかも', 'じわ〜'),
+        p('happy', 'center', 'bust', 'pink', '1週間後', '季節の変わり目も、わりと好きになってきた', 'キラキラ'),
+      ],
+    },
+    {
+      name: '仕事がちょっとラクになる', tag: 'IT・SaaS系イメージ',
+      title: '月末の集計がこわい',
+      credit: { provider: '提供：ことりクラウド', memo: '紹介したもの：表をまとめて自動集計できるクラウドサービス', sns: '@kotori_cloud' },
+      panels: [
+        p('normal', 'center', 'bust', 'white', '月末。いつもの集計作業', '表が…3つもある…', ''),
+        p('worry', 'left', 'bust', 'gloom', 'コピーして、貼って、また確認', 'どこかで数字がずれてる気がする', 'ふぅ…', 'cloud'),
+        p('surprise', 'center', 'up', 'focus', '同僚が見せてくれた、自動集計の画面', 'えっ、ボタンひとつで！？', 'わぁ！', 'spiky'),
+        p('relax', 'right', 'long', 'stripe', '定時の5分前', '今日は、あたたかいお茶でも飲んで帰ろう', 'すっきり'),
+      ],
+    },
+    {
+      name: '地元のお店・カフェ立ち寄り', tag: '地域・カフェ系イメージ',
+      title: 'いつもの道の、知らないお店',
+      credit: { provider: '制作：ことり商店街', memo: '作中のお店：駅前の小さなカフェ「とまりぎ」', sns: '@kotori_shotengai' },
+      panels: [
+        p('normal', 'center', 'long', 'blue', '休日のさんぽ道', 'この道、毎日通ってるのにな', ''),
+        p('idea', 'left', 'bust', 'dots', 'ふと見ると、小さな看板', '…こんなところにカフェあったっけ？', 'あ…', 'cloud'),
+        p('happy', 'right', 'bust', 'cream', '店主さんおすすめの焼きたてスコーン', 'わぁ、まだあったかい！', 'キラキラ'),
+        p('relax', 'center', 'long', 'dusk', '帰り道', 'いつもの道が、ちょっとだけ特別になった', 'ほっこり'),
+      ],
+    },
   ];
 
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -125,7 +197,10 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const s = JSON.parse(raw);
-        if (s && Array.isArray(s.panels) && s.panels.length === 4) return s;
+        if (s && Array.isArray(s.panels) && s.panels.length === 4) {
+          s.panels = s.panels.map(normalizePanel);
+          return s;
+        }
       }
     } catch (e) { /* noop */ }
     return stateFromTemplate(TEMPLATES[0]);
@@ -366,6 +441,63 @@
   }
 
   // =========================================================
+  //  商品・アイテム画像（コマごと）
+  // =========================================================
+  const itemImgs = [null, null, null, null];
+
+  async function loadSavedItems() {
+    for (let i = 0; i < 4; i++) {
+      let src = null;
+      try { src = localStorage.getItem(ITEM_KEY(i)); } catch (e) { /* noop */ }
+      if (!src) continue;
+      try { itemImgs[i] = await loadImage(src); } catch (e) { itemImgs[i] = null; }
+    }
+  }
+
+  // 保存容量を抑えるため、長辺を縮めてから保存する
+  async function prepareItemImage(file) {
+    const raw = await readAsDataUrl(file);
+    const img = await loadImage(raw);
+    const isJpeg = file.type === 'image/jpeg';
+    let side = 720, url = '';
+    for (let tries = 0; tries < 4; tries++) {
+      const c = imageToCanvas(img, side);
+      url = isJpeg ? c.toDataURL('image/jpeg', 0.85) : c.toDataURL('image/png');
+      if (url.length < 700000) break;
+      if (!isJpeg && tries >= 1) { url = c.toDataURL('image/webp', 0.88); if (url.startsWith('data:image/webp') && url.length < 700000) break; }
+      side = Math.round(side * 0.78);
+    }
+    return url;
+  }
+
+  async function setItemImage(i, file) {
+    try {
+      const url = await prepareItemImage(file);
+      itemImgs[i] = await loadImage(url);
+      state.panels[i].item.on = true;
+      let saved = true;
+      try { localStorage.setItem(ITEM_KEY(i), url); } catch (e) { saved = false; }
+      toast(saved ? `${i + 1}コマ目に画像を差し込みました` : '差し込みました（保存容量が足りないため、再読み込み後は消えます）');
+    } catch (e) {
+      console.error(e);
+      toast('画像を読み込めませんでした');
+    }
+  }
+
+  function removeItemImage(i) {
+    itemImgs[i] = null;
+    try { localStorage.removeItem(ITEM_KEY(i)); } catch (e) { /* noop */ }
+  }
+
+  const getPath = (obj, path) => path.split('.').reduce((o, k) => (o ? o[k] : undefined), obj);
+  function setPath(obj, path, val) {
+    const keys = path.split('.');
+    const last = keys.pop();
+    const target = keys.reduce((o, k) => o[k], obj);
+    target[last] = val;
+  }
+
+  // =========================================================
   //  エディタUI
   // =========================================================
   function buildTemplates() {
@@ -414,9 +546,40 @@
             </div>
           </div>
         </div>
+        <div class="label">吹き出しの形
+          <div class="segmented small full" data-group="bubble">
+            ${BUBBLES.map((o) => `<button type="button" data-val="${o.id}">${o.label}</button>`).join('')}
+          </div>
+        </div>
         <p class="subsection-title">背景トーン</p>
         <div class="bg-swatches">
           ${BGS.map((b) => `<button type="button" class="bg-swatch" data-bg="${b.id}"><i class="${b.cls}"></i>${b.label}</button>`).join('')}
+        </div>
+        <p class="subsection-title">商品・アイテム画像 <span class="opt">（任意・PNG/JPG）</span></p>
+        <div class="item-box is-empty">
+          <div class="item-row">
+            <span class="item-thumb" data-item-thumb>なし</span>
+            <div class="item-actions">
+              <label class="btn btn-ghost file-btn btn-sm">画像を選ぶ<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-item-upload></label>
+              <label class="switch item-only"><input type="checkbox" data-item-on><span class="switch-track"></span><span class="switch-label">表示</span></label>
+              <button type="button" class="btn btn-text item-only" data-item-delete>削除</button>
+            </div>
+          </div>
+          <div class="item-controls item-only">
+            <div class="label">配置
+              <div class="segmented small full" data-group="item.pos">
+                ${ITEM_POS.map((o) => `<button type="button" data-val="${o.id}">${o.label}</button>`).join('')}
+              </div>
+            </div>
+            <label class="label">サイズ <span class="opt">小 ←→ 大</span>
+              <input type="range" class="range" min="10" max="100" step="1" data-item-size>
+            </label>
+            <div class="label">縁取り・フレーム
+              <div class="segmented small full" data-group="item.style">
+                ${ITEM_STYLES.map((o) => `<button type="button" data-val="${o.id}">${o.label}</button>`).join('')}
+              </div>
+            </div>
+          </div>
         </div>
       </div>`).join('');
   }
@@ -439,9 +602,21 @@
     });
     $$('[data-stamp]', card).forEach((b) => b.classList.toggle('is-active', b.dataset.stamp === (pn.stamp || '')));
     $$('[data-expr]', card).forEach((b) => b.classList.toggle('is-active', b.dataset.expr === pn.expr));
-    $$('[data-group="pos"] button', card).forEach((b) => b.classList.toggle('is-active', b.dataset.val === pn.pos));
-    $$('[data-group="size"] button', card).forEach((b) => b.classList.toggle('is-active', b.dataset.val === pn.size));
+    $$('[data-group]', card).forEach((seg) => {
+      const v = getPath(pn, seg.dataset.group);
+      $$('button', seg).forEach((b) => b.classList.toggle('is-active', b.dataset.val === v));
+    });
     $$('[data-bg]', card).forEach((b) => b.classList.toggle('is-active', b.dataset.bg === pn.bg));
+    const i = +card.dataset.panel;
+    const img = itemImgs[i];
+    $('.item-box', card).classList.toggle('is-empty', !img);
+    $('.item-box', card).classList.toggle('is-hidden', !!img && !pn.item.on);
+    const thumb = $('[data-item-thumb]', card);
+    thumb.style.backgroundImage = img ? `url("${img.src}")` : '';
+    thumb.textContent = img ? '' : 'なし';
+    $('[data-item-on]', card).checked = !!pn.item.on;
+    const range = $('[data-item-size]', card);
+    if (document.activeElement !== range) range.value = pn.item.size;
   }
 
   function syncLayoutButtons() {
@@ -470,8 +645,10 @@
       const t = TEMPLATES[+btn.dataset.template];
       if (hasContent() && !confirm(`「${t.name}」で4コマを上書きします。よろしいですか？`)) return;
       const layout = state.layout;
+      const items = state.panels.map((pn) => pn.item);
       state = stateFromTemplate(t);
       state.layout = layout;
+      state.panels.forEach((pn, i) => { pn.item = items[i]; });
       syncEditorFromState();
       changed();
       toast(`テンプレート「${t.name}」を入力しました`);
@@ -479,6 +656,12 @@
 
     const panelsRoot = $('#panelEditors');
     panelsRoot.addEventListener('input', (e) => {
+      if (e.target.matches('[data-item-size]')) {
+        const card = e.target.closest('.panel-card');
+        state.panels[+card.dataset.panel].item.size = +e.target.value;
+        changed();
+        return;
+      }
       const el = e.target.closest('[data-field]');
       if (!el) return;
       const card = el.closest('.panel-card');
@@ -496,9 +679,30 @@
       const bgBtn = e.target.closest('[data-bg]');
       if (stampBtn) pn.stamp = stampBtn.dataset.stamp;
       else if (exprBtn) pn.expr = exprBtn.dataset.expr;
-      else if (segBtn) pn[segBtn.parentElement.dataset.group] = segBtn.dataset.val;
+      else if (segBtn) setPath(pn, segBtn.parentElement.dataset.group, segBtn.dataset.val);
       else if (bgBtn) pn.bg = bgBtn.dataset.bg;
+      else if (e.target.closest('[data-item-delete]')) {
+        removeItemImage(+card.dataset.panel);
+        toast(`${+card.dataset.panel + 1}コマ目の画像を削除しました`);
+      }
       else return;
+      syncPanelCard(card);
+      changed();
+    });
+
+    panelsRoot.addEventListener('change', async (e) => {
+      const card = e.target.closest('.panel-card');
+      if (!card) return;
+      const i = +card.dataset.panel;
+      if (e.target.matches('[data-item-upload]')) {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        if (!file.type.startsWith('image/')) { toast('画像ファイルを選んでください'); return; }
+        await setItemImage(i, file);
+      } else if (e.target.matches('[data-item-on]')) {
+        state.panels[i].item.on = e.target.checked;
+      } else return;
       syncPanelCard(card);
       changed();
     });
@@ -521,7 +725,9 @@
 
     $('#clearAll').addEventListener('click', () => {
       if (!confirm('タイトル・4コマの台本・クレジットをすべて空にします。よろしいですか？')) return;
+      const items = state.panels.map((pn) => pn.item);
       state = emptyState();
+      state.panels.forEach((pn, i) => { pn.item = items[i]; });
       syncEditorFromState();
       changed();
       toast('台本をクリアしました');
@@ -763,37 +969,44 @@
     ctx.save();
     ctx.clip();
 
-    drawBackground(ctx, pn.bg, w, h, idx, g);
-
-    // キャラクター
-    if (sprite) {
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(sprite.img, sprite.sx, sprite.sy, sprite.sw, sprite.sh, g.cx - g.cw / 2, g.top, g.cw, g.ch);
-    }
-
-    // ----- テキスト配置 -----
+    // ----- テキスト配置（先に計算） -----
     const margin = Math.round(fs * 0.7);
     let narrBox = null;
     if (narration) narrBox = layoutNarration(ctx, narration, w, fs, m.grid);
 
     let bubble = null;
     if (dialogue) {
+      const shape = pn.bubble || 'round';
+      const PAD = { round: [0.95, 0.75], square: [0.9, 0.7], cloud: [1.7, 1.35], spiky: [2.1, 1.8] }[shape] || [0.95, 0.75];
       ctx.font = `700 ${fs}px ${FONT}`;
-      const maxTextW = w * (m.grid ? 0.5 : 0.42);
+      const maxTextW = w * (m.grid ? 0.5 : 0.42) * (shape === 'cloud' || shape === 'spiky' ? 0.82 : 1);
       const lines = wrapBalanced(ctx, dialogue, maxTextW);
       const lh = fs * 1.45;
       const tw = Math.max(...lines.map((l) => ctx.measureText(l).width));
-      const padX = fs * 0.95, padY = fs * 0.75;
-      const bw = tw + padX * 2, bh = lines.length * lh + padY * 2 - (lh - fs);
+      const th = lines.length * lh - (lh - fs);
+      const bw = tw + fs * PAD[0] * 2, bh = th + fs * PAD[1] * 2;
       const side = pn.pos === 'right' ? 'left' : 'right';
-      let bx = side === 'right' ? w - bw - margin : margin;
-      let by = margin;
-      if (narrBox && bx < narrBox.w + 6) by = narrBox.h + fs * 0.6;
-      // キャラの顔に重なりすぎないように
+      const edge = shape === 'cloud' || shape === 'spiky' ? margin * 0.4 : margin;
+      let bx = side === 'right' ? w - bw - edge : edge;
+      let by = edge;
+      if (narrBox && bx < narrBox.w + 6) by = narrBox.h + fs * (shape === 'round' || shape === 'square' ? 0.6 : 0.2);
       by = Math.min(by, h - bh - margin);
-      bubble = { x: bx, y: by, w: bw, h: bh, lines, lh, side };
+      bubble = { x: bx, y: by, w: bw, h: bh, lines, lh, th, side, shape };
     }
+
+    // ----- 重なり順：背景 → 商品[背景] → キャラ → 商品[手前] → 文字類 -----
+    drawBackground(ctx, pn.bg, w, h, idx, g);
+
+    const itemOn = pn.item && pn.item.on && itemImgs[idx];
+    if (itemOn && pn.item.pos === 'center') drawItem(ctx, pn.item, itemImgs[idx], w, h, fs, m, narrBox, idx);
+
+    if (sprite) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(sprite.img, sprite.sx, sprite.sy, sprite.sw, sprite.sh, g.cx - g.cw / 2, g.top, g.cw, g.ch);
+    }
+
+    if (itemOn && pn.item.pos !== 'center') drawItem(ctx, pn.item, itemImgs[idx], w, h, fs, m, narrBox, idx);
 
     if (stamp) drawStamp(ctx, stamp, w, h, fs, bubble, narrBox, g, idx, margin);
     if (bubble) drawBubble(ctx, bubble, g, fs);
@@ -826,9 +1039,143 @@
     ctx.restore();
   }
 
+  function drawItem(ctx, it, img, w, h, fs, m, narrBox, idx) {
+    const s = Math.max(0.1, Math.min(1, (it.size || 45) / 100));
+    const base = Math.min(w, h);
+    const maxD = it.pos === 'center' ? base * (0.32 + 0.6 * s) : base * (0.14 + 0.44 * s);
+    const k = maxD / Math.max(img.naturalWidth, img.naturalHeight);
+    const iw = img.naturalWidth * k, ih = img.naturalHeight * k;
+    const style = it.style || 'plain';
+    const pad = style === 'card' ? Math.max(7, maxD * 0.06) : style === 'sticker' ? Math.max(4, maxD * 0.04) : 0;
+    const ow = iw + pad * 2, oh = ih + pad * 2;
+    const mg = fs * 0.75;
+    const badge = m.grid ? 44 : 0; // 2×2の番号バッジを避ける
+    const topY = narrBox ? narrBox.h + fs * 0.4 : mg;
+    let cx, cy;
+    switch (it.pos) {
+      case 'tl': cx = mg + ow / 2; cy = topY + oh / 2; break;
+      case 'tr': cx = w - mg - ow / 2; cy = mg + oh / 2; break;
+      case 'bl': cx = mg + badge + ow / 2; cy = h - mg - oh / 2; break;
+      case 'center': cx = w / 2; cy = h * 0.52; break;
+      default: cx = w - mg - ow / 2; cy = h - mg - oh / 2;
+    }
+    const rot = it.pos === 'center' ? 0 : (style === 'sticker' ? (idx % 2 ? 0.06 : -0.06) : style === 'card' ? (idx % 2 ? -0.025 : 0.025) : 0);
+    const scale = ctx.getTransform().a || 1;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    if (style === 'sticker') {
+      // 画像の形に沿った白フチを作る
+      const sc = scale;
+      const off = document.createElement('canvas');
+      off.width = Math.max(1, Math.ceil(ow * sc));
+      off.height = Math.max(1, Math.ceil(oh * sc));
+      const o = off.getContext('2d');
+      const pw = pad * sc;
+      for (let a = 0; a < 24; a++) {
+        const t = (a / 24) * Math.PI * 2;
+        o.drawImage(img, pw + Math.cos(t) * pw, pw + Math.sin(t) * pw, iw * sc, ih * sc);
+      }
+      o.globalCompositeOperation = 'source-in';
+      o.fillStyle = '#FFFFFF';
+      o.fillRect(0, 0, off.width, off.height);
+      o.globalCompositeOperation = 'source-over';
+      o.drawImage(img, pw, pw, iw * sc, ih * sc);
+      ctx.shadowColor = 'rgba(60, 40, 30, 0.22)';
+      ctx.shadowBlur = 8 * scale;
+      ctx.shadowOffsetY = 2 * scale;
+      ctx.drawImage(off, -ow / 2, -oh / 2, ow, oh);
+    } else if (style === 'card') {
+      const r = Math.min(14, maxD * 0.08);
+      ctx.shadowColor = 'rgba(60, 40, 30, 0.25)';
+      ctx.shadowBlur = 12 * scale;
+      ctx.shadowOffsetY = 4 * scale;
+      roundRectPath(ctx, -ow / 2, -oh / 2, ow, oh, r);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(74,55,40,0.18)';
+      ctx.stroke();
+      ctx.save();
+      roundRectPath(ctx, -iw / 2, -ih / 2, iw, ih, Math.max(2, r - pad * 0.6));
+      ctx.clip();
+      ctx.drawImage(img, -iw / 2, -ih / 2, iw, ih);
+      ctx.restore();
+    } else {
+      ctx.drawImage(img, -iw / 2, -ih / 2, iw, ih);
+    }
+    ctx.restore();
+  }
+
   function drawBackground(ctx, bg, w, h, idx, g) {
     const rnd = mulberry32(31 + idx * 101);
     switch (bg) {
+      case 'mint': {
+        const lg = ctx.createLinearGradient(0, 0, 0, h);
+        lg.addColorStop(0, '#D9F2E8');
+        lg.addColorStop(1, '#F6FCF9');
+        ctx.fillStyle = lg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 12; i++) {
+          ctx.beginPath();
+          ctx.arc(rnd() * w, rnd() * h, 4 + rnd() * 10, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        break;
+      }
+      case 'pink': {
+        const lg = ctx.createLinearGradient(0, 0, 0, h);
+        lg.addColorStop(0, '#FBDDE6');
+        lg.addColorStop(1, '#FFF4F7');
+        ctx.fillStyle = lg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        for (let i = 0; i < 9; i++) {
+          const hx = rnd() * w, hy = rnd() * h, r = 5 + rnd() * 6;
+          ctx.beginPath();
+          ctx.moveTo(hx, hy + r * 0.9);
+          ctx.bezierCurveTo(hx - r * 1.4, hy - r * 0.2, hx - r * 0.6, hy - r * 1.2, hx, hy - r * 0.4);
+          ctx.bezierCurveTo(hx + r * 0.6, hy - r * 1.2, hx + r * 1.4, hy - r * 0.2, hx, hy + r * 0.9);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'dots': {
+        ctx.fillStyle = '#FFF8E4';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(242, 196, 76, 0.42)';
+        const sp = 28;
+        for (let yy = 0, row = 0; yy < h + sp; yy += sp * 0.866, row++) {
+          for (let xx = (row % 2) * sp / 2; xx < w + sp; xx += sp) {
+            ctx.beginPath();
+            ctx.arc(xx, yy, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        break;
+      }
+      case 'stripe': {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(91, 107, 130, 0.11)';
+        const sw = 14, gapS = 30;
+        for (let xx = -h; xx < w + h; xx += gapS) {
+          ctx.beginPath();
+          ctx.moveTo(xx, h);
+          ctx.lineTo(xx + h, 0);
+          ctx.lineTo(xx + h + sw, 0);
+          ctx.lineTo(xx + sw, h);
+          ctx.closePath();
+          ctx.fill();
+        }
+        break;
+      }
       case 'cream': {
         ctx.fillStyle = '#FFF5DD';
         ctx.fillRect(0, 0, w, h);
@@ -961,12 +1308,35 @@
   }
 
   function drawBubble(ctx, b, g, fs) {
-    const r = Math.min(b.h / 2, fs * 1.5);
     const bcx = b.x + b.w / 2, bcy = b.y + b.h / 2;
-    // しっぽの向き（顔のほう）
     let dx = g.faceX - bcx, dy = g.faceY - bcy;
     const len = Math.hypot(dx, dy) || 1;
     dx /= len; dy /= len;
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = INK;
+
+    if (b.shape === 'cloud') drawCloudBubble(ctx, b, bcx, bcy, dx, dy, len, fs);
+    else if (b.shape === 'spiky') drawSpikyBubble(ctx, b, bcx, bcy, dx, dy, len, fs);
+    else if (b.shape === 'square') {
+      roundRectPath(ctx, b.x, b.y, b.w, b.h, 3);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.stroke();
+      roundRectPath(ctx, b.x + 4, b.y + 4, b.w - 8, b.h - 8, 2);
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    } else drawRoundBubble(ctx, b, bcx, bcy, dx, dy, len, fs);
+
+    ctx.fillStyle = '#3A2A20';
+    ctx.font = `${b.shape === 'spiky' ? 900 : 700} ${fs}px ${FONT}`;
+    ctx.textAlign = 'center';
+    const y0 = bcy - b.th / 2 + fs / 2;
+    b.lines.forEach((l, i) => ctx.fillText(l, bcx, y0 + i * b.lh));
+  }
+
+  function drawRoundBubble(ctx, b, bcx, bcy, dx, dy, len, fs) {
+    const r = Math.min(b.h / 2, fs * 1.5);
     const t = Math.min(Math.abs(dx) > 1e-3 ? (b.w / 2 - r * 0.3) / Math.abs(dx) : 1e9, Math.abs(dy) > 1e-3 ? (b.h / 2) / Math.abs(dy) : 1e9);
     const ex = bcx + dx * t, ey = bcy + dy * t;
     const tailLen = Math.min(fs * 1.5, Math.max(0, len - t - fs * 2.2));
@@ -976,13 +1346,9 @@
     const baseW = fs * 0.5, inset = fs * 0.5;
     const b1x = ex - dx * inset + px * baseW, b1y = ey - dy * inset + py * baseW;
     const b2x = ex - dx * inset - px * baseW, b2y = ey - dy * inset - py * baseW;
-
-    ctx.lineJoin = 'round';
     roundRectPath(ctx, b.x, b.y, b.w, b.h, r);
     ctx.fillStyle = '#FFFFFF';
     ctx.fill();
-    ctx.lineWidth = 2.2;
-    ctx.strokeStyle = INK;
     ctx.stroke();
     if (showTail) {
       ctx.beginPath();
@@ -990,7 +1356,6 @@
       ctx.quadraticCurveTo((b1x + tipX) / 2 + px * 2, (b1y + tipY) / 2 + py * 2, tipX, tipY);
       ctx.quadraticCurveTo((b2x + tipX) / 2, (b2y + tipY) / 2, b2x, b2y);
       ctx.closePath();
-      ctx.fillStyle = '#FFFFFF';
       ctx.fill();
       ctx.beginPath();
       ctx.moveTo(b1x + dx * inset * 0.95, b1y + dy * inset * 0.95);
@@ -998,16 +1363,76 @@
       ctx.quadraticCurveTo((b2x + tipX) / 2, (b2y + tipY) / 2, b2x + dx * inset * 0.95, b2y + dy * inset * 0.95);
       ctx.stroke();
     }
-    ctx.fillStyle = '#3A2A20';
-    ctx.font = `700 ${fs}px ${FONT}`;
-    ctx.textAlign = 'center';
-    const padY = fs * 0.75;
-    b.lines.forEach((l, i) => ctx.fillText(l, bcx, b.y + padY + fs / 2 + i * b.lh));
+  }
+
+  // もくもく（心の声）：外周を小さな円で囲み、しっぽは小さな丸
+  function drawCloudBubble(ctx, b, bcx, bcy, dx, dy, len, fs) {
+    const r = fs * 0.62;
+    const rx = b.w / 2 - r, ry = b.h / 2 - r;
+    const per = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
+    const n = Math.max(9, Math.round(per / (r * 1.3)));
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const rr = r * (i % 2 ? 0.92 : 1.08);
+      pts.push([bcx + rx * Math.cos(a), bcy + ry * Math.sin(a), rr]);
+    }
+    pts.forEach(([x, y, rr]) => { ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.stroke(); });
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.ellipse(bcx, bcy, rx, ry, 0, 0, Math.PI * 2);
+    pts.forEach(([x, y, rr]) => { ctx.moveTo(x + rr, y); ctx.arc(x, y, rr, 0, Math.PI * 2); });
+    ctx.fill();
+    // しっぽ（小さな丸がふたつ）
+    const t = Math.atan2(dy / ry, dx / rx);
+    const ex = bcx + (rx + r) * Math.cos(t), ey = bcy + (ry + r) * Math.sin(t);
+    const room = len - Math.hypot(ex - bcx, ey - bcy);
+    if (room > fs * 2.2) {
+      [[fs * 0.55, fs * 0.3], [fs * 1.25, fs * 0.19]].forEach(([d, cr]) => {
+        ctx.beginPath();
+        ctx.arc(ex + dx * d, ey + dy * d, cr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+    }
+  }
+
+  // ギザギザ（強調・驚き）：トゲの1本を顔のほうへ伸ばす
+  function drawSpikyBubble(ctx, b, bcx, bcy, dx, dy, len, fs) {
+    const spike = fs * 0.85;
+    const rxO = b.w / 2, ryO = b.h / 2, rxI = rxO - spike, ryI = ryO - spike;
+    const n = Math.max(12, Math.round((b.w + b.h) / (fs * 1.0)));
+    const faceT = Math.atan2(dy / ryO, dx / rxO);
+    let best = 0, bestD = 1e9;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const d = Math.abs(Math.atan2(Math.sin(a - faceT), Math.cos(a - faceT)));
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    const canTail = len - Math.hypot(rxO * Math.cos(faceT), ryO * Math.sin(faceT)) > fs * 1.8;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const jitter = 0.88 + 0.12 * Math.abs(Math.sin(i * 12.9898));
+      let ox = bcx + rxO * jitter * Math.cos(a), oy = bcy + ryO * jitter * Math.sin(a);
+      if (i === best && canTail) { ox += dx * fs * 1.3; oy += dy * fs * 1.3; }
+      const a2 = ((i + 0.5) / n) * Math.PI * 2;
+      const ix = bcx + rxI * Math.cos(a2), iy = bcy + ryI * Math.sin(a2);
+      if (i === 0) ctx.moveTo(ox, oy); else ctx.lineTo(ox, oy);
+      ctx.lineTo(ix, iy);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.lineJoin = 'miter';
+    ctx.fill();
+    ctx.stroke();
+    ctx.lineJoin = 'round';
   }
 
   function stampColor(s) {
-    if (/ハッ|ドキ|！|!/.test(s)) return '#D9573F';
-    if (/ぽかぽか|ほっこり|きら|じーん|♪/.test(s)) return '#E08A2E';
+    if (/ハッ|ドキ|わぁ|！|!/.test(s)) return '#D9573F';
+    if (/ぽかぽか|ほっこり|きら|キラ|じーん|じわ|もぐ|♪/.test(s)) return '#E08A2E';
+    if (/すっきり/.test(s)) return '#3E9C8A';
     return '#5A3B2B';
   }
 
@@ -1149,7 +1574,8 @@
       out.push(`ナレーション：${(pn.narration || '').trim() || '—'}`);
       out.push(`セリフ：${(pn.dialogue || '').trim() ? `「${pn.dialogue.trim()}」` : '—'}`);
       if ((pn.stamp || '').trim()) out.push(`描き文字：${pn.stamp.trim()}`);
-      out.push(`演出：${label(EXPRS, pn.expr)}／${label(POSITIONS, pn.pos)}・${label(SIZES, pn.size)}／背景：${label(BGS, pn.bg)}`);
+      out.push(`演出：${label(EXPRS, pn.expr)}／${label(POSITIONS, pn.pos)}・${label(SIZES, pn.size)}／背景：${label(BGS, pn.bg)}／吹き出し：${label(BUBBLES, pn.bubble)}`);
+      if (itemImgs[i] && pn.item.on) out.push(`商品画像：あり（${label(ITEM_POS, pn.item.pos)}・${label(ITEM_STYLES, pn.item.style)}・サイズ${pn.item.size}）`);
       out.push('');
     });
     if (hasCredit()) {
@@ -1194,6 +1620,8 @@
     } else {
       await loadDefaultCharacter();
     }
+    await loadSavedItems();
+    syncEditorFromState();
     refreshCharacterUI();
     requestRender();
 
