@@ -112,6 +112,7 @@ function blankPanel() {
 function blankState() {
   return {
     title: '', layout: 'v', labels: true, sound: true,
+    brief: { type: 'solve', product: '', f1: '', f2: '', f3: '', target: '', worry: '', cta: '' },
     chars: { A: { role: 'office', color: 0 }, B: { role: 'boss', color: 3 } },
     panels: [blankPanel(), blankPanel(), blankPanel(), blankPanel()],
   };
@@ -132,6 +133,9 @@ function sanitize(o) {
   st.layout = o.layout === 'grid' ? 'grid' : 'v';
   st.labels = o.labels !== false;
   st.sound = o.sound !== false;
+  const b = o.brief || {};
+  st.brief = { type: b.type === 'after' ? 'after' : 'solve', product: str(b.product, 30), f1: str(b.f1, 30), f2: str(b.f2, 30),
+    f3: str(b.f3, 30), target: str(b.target, 30), worry: str(b.worry, 40), cta: str(b.cta, 40) };
   ['A', 'B'].forEach(k => {
     const c = (o.chars && o.chars[k]) || {};
     st.chars[k].role = pick(c.role, ENUM.role, st.chars[k].role);
@@ -258,13 +262,13 @@ function layoutInfo(layout) {
     const rects = [0, 1, 2, 3].map(i => ({
       x: pad + (i % 2) * (pw + gap), y: pad + tH + gap + Math.floor(i / 2) * (ph + gap), w: pw, h: ph,
     }));
-    return { W, H, pad, tH, rects, fs: 20, foot };
+    return { W, H, pad, tH, rects, fs: 20, foot, minFs: 13 };
   }
   const pad = 28, gap = 16, pw = 664, ph = 288, tH = 96, foot = 40;
   const W = pad * 2 + pw;
   const H = pad + tH + gap + ph * 4 + gap * 3 + foot;
   const rects = [0, 1, 2, 3].map(i => ({ x: pad, y: pad + tH + gap + i * (ph + gap), w: pw, h: ph }));
-  return { W, H, pad, tH, rects, fs: 22, foot };
+  return { W, H, pad, tH, rects, fs: 22, foot, minFs: 14 };
 }
 
 /* =========================================================
@@ -822,6 +826,7 @@ function drawPanel(ctx, st, i, r, L) {
     const g = geo[k];
     const room = p.camera === 'close' ? h * .5 : Math.max(h * .24, g.top + g.r * .4 - y0 - (two ? 18 : 4));
     bl[k] = layoutBubble(ctx, text, L.fs, two ? w * .48 : w * .7, Math.min(h * .5, room));
+    if (bl[k].fs <= L.minFs) L.rep.small.add(i);
   });
   const pos = {};
   if (bl.A && bl.B) {
@@ -859,8 +864,9 @@ function drawPanel(ctx, st, i, r, L) {
 /* =========================================================
    全体の合成（プレビュー・PNG書き出し共通）
    ========================================================= */
-function renderComic(ctx, st, scale) {
+function renderComic(ctx, st, scale, rep) {
   const L = layoutInfo(st.layout);
+  L.rep = rep || { small: new Set() };
   ctx.save();
   ctx.scale(scale, scale);
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, L.W, L.H);
@@ -895,6 +901,8 @@ const cv = $('#cv');
 const cctx = cv.getContext('2d');
 
 let rafId = 0;
+let lastRep = { small: new Set() };
+let lastChecks = [];
 function redraw() {
   if (rafId) return;
   rafId = requestAnimationFrame(() => {
@@ -906,7 +914,10 @@ function redraw() {
     }
     cctx.setTransform(1, 0, 0, 1, 0, 0);
     cctx.clearRect(0, 0, cv.width, cv.height);
-    renderComic(cctx, state, sc);
+    const rep = { small: new Set() };
+    renderComic(cctx, state, sc, rep);
+    lastRep = rep;
+    renderChecks();
   });
 }
 
@@ -977,6 +988,7 @@ function buildUI() {
     const card = document.createElement('div'); card.className = 'card panel-card'; card.dataset.panel = i;
     card.innerHTML = `<h2 class="card-title"><span class="kitag">${KI[i]}</span>${i + 1}コマ目</h2>`;
     const pre = `panels.${i}.`;
+    const iss = document.createElement('ul'); iss.className = 'issues'; card.appendChild(iss);
     card.appendChild(field('ナレーション（ト書き・任意）', textInput(pre + 'narr', '例：翌朝', 40)));
     const row = document.createElement('div'); row.className = 'row2';
     const fa = field('Aのセリフ', textInput(pre + 'lineA', 'Aのセリフ', 60), 'bubble-field'); fa.dataset.line = 'A';
@@ -1015,6 +1027,133 @@ function syncUI() {
 
 function changed() { syncUI(); redraw(); persist(); }
 
+
+/* =========================================================
+   商品プロモ台本ジェネレーター
+   ========================================================= */
+const clip = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
+function genPromo(b) {
+  const pr = b.product.trim();
+  const fs = [b.f1, b.f2, b.f3].map(x => x.trim()).filter(Boolean);
+  const worry = b.worry.trim() || '毎日バタバタで、手が回らない…';
+  const cta = b.cta.trim() || `詳しくは「${pr}」をチェック！`;
+  const tgt = b.target.trim();
+  const p = (narr, lineA, lineB, cast, emotion, emotionB, camera, sfx) =>
+    Object.assign(blankPanel(), { narr: clip(narr, 40), lineA: clip(lineA, 60), lineB: clip(lineB, 60), cast, emotion, emotionB, camera, sfx });
+  let panels;
+  if (b.type === 'after') {
+    panels = [
+      p('Before', worry, '', 'A', 'gaan', '', 'bust', 'ガーン'),
+      p(tgt ? `${tgt}の友人から` : '友人のすすめで', `「${pr}」…本当に変わるの？`, `だまされたと思って、使ってみて！`, 'AB', 'normal', 'doya', 'far', ''),
+      p('さっそく使ってみると…', fs[0] ? `${fs[0]}！？` : 'えっ、これは…！', '', 'A', 'surprise', '', 'bust', 'ピカーン！'),
+      p('After', fs[1] ? `${fs[1]}で、毎日がラクに！` : '毎日がラクになった！', cta, 'AB', 'joy', 'doya', 'far', 'ワイワイ'),
+    ];
+  } else {
+    const rest = fs.length >= 3 ? `${fs[1]}。しかも${fs[2]}！` : fs.length === 2 ? `${fs[1]}なんだよ` : '';
+    panels = [
+      p(tgt ? `${tgt}のお悩み` : 'こんなお悩み、ありませんか？', worry, '', 'A', 'gaan', '', 'bust', 'シーン…'),
+      p('', `えっ、「${pr}」？`, `それなら「${pr}」がおすすめだよ`, 'AB', 'surprise', 'doya', 'bust', 'えっ…'),
+      p(`${pr}のココがすごい`, fs[0] ? `${fs[0]}なんだ！` : '使ってみたい！', rest, 'AB', 'joy', 'doya', 'bust', 'ピカーン！'),
+      p('', '悩みが一気に解決！', cta, 'AB', 'joy', 'joy', 'far', 'ワイワイ'),
+    ];
+  }
+  return { title: clip(`${pr}でお悩み解決！`, 30), panels };
+}
+
+$('#genBtn').addEventListener('click', () => {
+  if (!state.brief.product.trim()) {
+    toast('まず「商品・サービス名」を入力してください');
+    const i = document.querySelector('[data-bind="brief.product"]'); if (i) i.focus();
+    return;
+  }
+  const prev = JSON.parse(JSON.stringify(state));
+  const g = genPromo(state.brief);
+  state.title = g.title; state.panels = g.panels;
+  changed(); se('pon');
+  toast('たたき台を作りました', '元に戻す', () => { state = sanitize(prev); changed(); });
+});
+
+/* =========================================================
+   品質チェック（NGワード・体裁・入力漏れ）
+   ========================================================= */
+const NG_RULES = [
+  { cat: '最上級表現', msg: '客観的な根拠（調査名・時期）がない最上級表現は、景品表示法上の問題になるおそれがあります。',
+    words: ['最高', '最安', '最強', '最良', '最大級', '日本一', '世界一', '業界一', '業界no.1', 'no.1', 'ナンバーワン', 'ナンバー1', '№1', '唯一'] },
+  { cat: '保証・断定', msg: '効果を保証・断定する表現は避け、「〜が期待できます」などの言い方にしましょう。',
+    words: ['絶対', '必ず', '確実', '100%', '永久', '永遠に', '誰でも'] },
+  { cat: '効能効果', msg: '医薬品・化粧品・健康食品などでは、効能効果の表現が薬機法で制限されています。',
+    words: ['治る', '治す', '治癒', '効く', '効果抜群', '若返', '即効', '万能', '奇跡', '副作用なし', '痩せる', 'やせる', 'シミが消える'] },
+  { cat: '他社比較', msg: '他社との比較は、比較の根拠を明示する必要があります。',
+    words: ['他社より', '他社にはない', '他にはない', 'ライバル'] },
+];
+const normText = t => String(t).normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+
+function runChecks(st, rep) {
+  const out = [];
+  const add = (lv, panel, text) => out.push({ lv, panel, text });
+  const texts = [{ where: -1, label: 'タイトル', t: st.title }, { where: -1, label: 'ヒアリング（行動を促す一言）', t: st.brief.cta }];
+  st.panels.forEach((p, i) => {
+    texts.push({ where: i, label: 'ナレーション', t: p.narr });
+    if (p.cast.includes('A')) texts.push({ where: i, label: 'Aのセリフ', t: p.lineA });
+    if (p.cast.includes('B')) texts.push({ where: i, label: 'Bのセリフ', t: p.lineB });
+  });
+  // NGワード
+  const seen = new Set();
+  texts.forEach(({ where, label, t }) => {
+    const n = normText(t);
+    if (!n) return;
+    NG_RULES.forEach(r => r.words.forEach(w => {
+      if (!n.includes(normText(w))) return;
+      const key = where + w;
+      if (seen.has(key)) return; seen.add(key);
+      add('ng', where, `${label}に「${w}」（${r.cat}）。${r.msg}`);
+    }));
+  });
+  // 体裁
+  if (!st.title.trim()) add('warn', -1, 'タイトルが未入力です（「無題の4コマ」と表示されます）。');
+  st.panels.forEach((p, i) => {
+    const has = p.narr.trim() || (p.cast.includes('A') && p.lineA.trim()) || (p.cast.includes('B') && p.lineB.trim());
+    if (!has) add('warn', i, 'セリフもナレーションも入っていません。');
+    if (!p.cast.includes('A') && p.lineA.trim()) add('warn', i, 'Aは登場しないので、Aのセリフは表示されません。');
+    if (!p.cast.includes('B') && p.lineB.trim()) add('warn', i, 'Bは登場しないので、Bのセリフは表示されません。');
+    if (rep.small.has(i)) add('warn', i, 'セリフが長く、文字が小さくなっています。短くすると読みやすくなります。');
+  });
+  // ヒアリング内容の反映漏れ
+  const pr = st.brief.product.trim(), cta = st.brief.cta.trim();
+  const all = normText([st.title, ...st.panels.flatMap(p => [p.narr, p.lineA, p.lineB])].join('|'));
+  if (pr && !all.includes(normText(pr))) add('warn', -1, `商品名「${pr}」が、台本のどこにも出てきません。`);
+  if (cta) {
+    const last = st.panels[3];
+    if (!normText([last.narr, last.lineA, last.lineB].join('|')).includes(normText(cta))) add('warn', 3, '「行動を促す一言」が、最終コマに入っていません。');
+  }
+  return out;
+}
+
+function renderChecks() {
+  lastChecks = runChecks(state, lastRep);
+  const ng = lastChecks.filter(c => c.lv === 'ng').length;
+  const pill = $('#checkPill');
+  pill.className = 'pill ' + (ng ? 'bad' : lastChecks.length ? 'warn' : 'ok');
+  pill.textContent = ng ? `⛔ 要確認 ${lastChecks.length}件` : lastChecks.length ? `⚠ 確認 ${lastChecks.length}件` : '✅ チェックOK';
+  const ul = $('#checkList'); ul.textContent = '';
+  const mk = (c, withPanel) => {
+    const li = document.createElement('li'); li.className = c.lv;
+    li.textContent = (withPanel && c.panel >= 0 ? `${c.panel + 1}コマ目：` : '') + c.text;
+    return li;
+  };
+  if (!lastChecks.length) { const li = document.createElement('li'); li.className = 'okline'; li.textContent = '✅ 問題は見つかりませんでした。'; ul.appendChild(li); }
+  lastChecks.forEach(c => ul.appendChild(mk(c, true)));
+  $$('.panel-card').forEach(card => {
+    const box = card.querySelector('.issues'); if (!box) return;
+    box.textContent = '';
+    lastChecks.filter(c => c.panel === Number(card.dataset.panel)).forEach(c => box.appendChild(mk(c, false)));
+  });
+}
+$('#checkPill').addEventListener('click', () => {
+  setTab('edit');
+  $('#checkCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
 /* ---- 入力イベント ---- */
 document.addEventListener('input', e => {
   const el = e.target.closest('[data-bind]');
@@ -1043,9 +1182,9 @@ document.addEventListener('click', e => {
 /* ---- サンプル読込（元に戻せる） ---- */
 function loadSample(i) {
   const prev = JSON.parse(JSON.stringify(state));
-  const keep = { sound: state.sound, labels: state.labels };
+  const keep = { sound: state.sound, labels: state.labels, brief: state.brief };
   state = fromSample(SAMPLES[i]);
-  state.sound = keep.sound; state.labels = keep.labels;
+  state.sound = keep.sound; state.labels = keep.labels; state.brief = keep.brief;
   changed();
   se('pon');
   toast(`「${SAMPLES[i].name}」を読み込みました`, '元に戻す', () => { state = sanitize(prev); changed(); });
@@ -1110,6 +1249,11 @@ $('#soundBtn').addEventListener('click', () => {
 
 /* ---- PNG書き出し ---- */
 function savePng() {
+  if (lastChecks.length) {
+    const list = lastChecks.slice(0, 6).map(c => '・' + (c.panel >= 0 ? `${c.panel + 1}コマ目：` : '') + c.text).join('\n');
+    const more = lastChecks.length > 6 ? `\n…ほか${lastChecks.length - 6}件` : '';
+    if (!confirm(`保存前チェックで ${lastChecks.length} 件の確認事項があります。\n\n${list}${more}\n\nこのまま保存しますか？`)) return;
+  }
   const sc = 2;
   const L = layoutInfo(state.layout);
   const c = document.createElement('canvas');

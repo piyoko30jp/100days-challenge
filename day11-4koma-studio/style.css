@@ -209,7 +209,7 @@ input::placeholder { color: #a5a8b0; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toast button {
   border: 0; background: var(--yellow); color: var(--ink); border-radius: 999px;
-  padding: 3px 12px; font-weight: 800; font-size: 13px;
+  padding: 3px 12px; font-weight: 800; font-size: 13px; white-space: nowrap;
 }
 
 /* ---------- mobile ---------- */
@@ -254,4 +254,28 @@ input::placeholder { color: #a5a8b0; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
+}
+
+/* ---------- 品質チェック・ヒアリング ---------- */
+.field input.gap { margin-top: 8px; }
+.brief-card { background: #fff8fc; }
+.pill {
+  border: 2px solid var(--line); border-radius: 999px; padding: 6px 12px;
+  font-size: 13px; font-weight: 800; white-space: nowrap; background: #e6f9ee;
+}
+.pill.warn { background: #fff3c4; }
+.pill.bad { background: #ffd6d6; }
+.check-list, .issues { list-style: none; margin: 0; padding: 0; }
+.check-list li, .issues li {
+  font-size: 13px; line-height: 1.5; padding: 6px 10px; margin-bottom: 6px;
+  border-radius: 8px; border: 2px solid var(--line); background: #fff3c4;
+}
+.check-list li.ng, .issues li.ng { background: #ffd6d6; }
+.check-list li.okline { background: #e6f9ee; }
+.issues { margin-bottom: 12px; }
+.issues:empty { display: none; }
+.note.left { text-align: left; }
+@media (max-width: 860px) {
+  .pill { padding: 5px 9px; font-size: 12px; }
+  .brand-day { display: none; }
 }

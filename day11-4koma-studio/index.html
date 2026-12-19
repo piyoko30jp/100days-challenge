@@ -18,6 +18,7 @@
       <h1>4コマスタジオ</h1>
     </div>
     <div class="top-actions">
+      <button id="checkPill" class="pill ok" type="button" title="品質チェックの結果">✅ チェックOK</button>
       <button id="soundBtn" class="icon-btn" type="button" aria-pressed="true" title="効果音 ON / OFF">🔊</button>
       <button id="saveBtn" class="btn primary" type="button">PNGで保存</button>
     </div>
@@ -26,6 +27,28 @@
   <main class="split">
     <!-- ===== 左：台本エディタ ===== -->
     <section class="pane editor" id="paneEdit" aria-label="台本エディタ">
+      <div class="card brief-card">
+        <h2 class="card-title"><span class="dot y"></span>商品プロモ台本ジェネレーター<small>ヒアリング内容から4コマのたたき台を作成</small></h2>
+        <label class="field"><span class="field-label">商品・サービス名（必須）</span>
+          <input type="text" data-bind="brief.product" maxlength="30" placeholder="例：ふわとろ米粉パン" autocomplete="off"></label>
+        <label class="field"><span class="field-label">ターゲット（誰向け？）</span>
+          <input type="text" data-bind="brief.target" maxlength="30" placeholder="例：忙しい共働き世帯" autocomplete="off"></label>
+        <label class="field"><span class="field-label">お悩み・困りごと</span>
+          <input type="text" data-bind="brief.worry" maxlength="40" placeholder="例：朝ごはんを作る時間がない…" autocomplete="off"></label>
+        <div class="field"><span class="field-label">商品の特長（1〜3つ）</span>
+          <input type="text" data-bind="brief.f1" maxlength="30" placeholder="特長1　例：レンジで1分" autocomplete="off">
+          <input type="text" data-bind="brief.f2" maxlength="30" placeholder="特長2　例：もちもち食感" autocomplete="off" class="gap">
+          <input type="text" data-bind="brief.f3" maxlength="30" placeholder="特長3　例：国産米粉100%使用" autocomplete="off" class="gap"></div>
+        <label class="field"><span class="field-label">行動を促す一言（最終コマに入ります）</span>
+          <input type="text" data-bind="brief.cta" maxlength="40" placeholder="例：詳しくは公式サイトへ！" autocomplete="off"></label>
+        <div class="field"><span class="field-label">ストーリーの型</span>
+          <div class="chips seg">
+            <button type="button" class="chip" data-set="brief.type" data-v="solve">お悩み解決型<small>困った→出会い→特長→解決</small></button>
+            <button type="button" class="chip" data-set="brief.type" data-v="after">ビフォーアフター型<small>Before→試す→驚き→After</small></button>
+          </div></div>
+        <button id="genBtn" class="btn primary wide" type="button">✨ 台本のたたき台を作る</button>
+      </div>
+
       <div class="card">
         <h2 class="card-title"><span class="dot y"></span>お題サンプル<small>ワンクリックでたたき台を入力</small></h2>
         <div class="chips" id="samples"></div>
@@ -53,6 +76,12 @@
       </div>
 
       <div id="panels"></div>
+
+      <div class="card" id="checkCard">
+        <h2 class="card-title"><span class="dot c"></span>品質チェック<small>保存前にも自動で確認します</small></h2>
+        <ul id="checkList" class="check-list"></ul>
+        <p class="note left">NGワードの検出は目安です。最終的な表現の判断は、広告表現の担当者・法務の確認を受けてください。</p>
+      </div>
 
       <div class="card foot-card">
         <button id="resetBtn" class="btn ghost" type="button">台本をぜんぶクリア</button>
