@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fffdf7">
+  <title>4コマスタジオ｜100日チャレンジ Day 11</title>
+  <meta name="description" content="起承転結の台本を入力すると、リアルタイムで4コマ漫画ができあがる。PNG画像で保存もできる、ブラウザだけで動く4コマ制作ツール。">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app" id="app" data-tab="edit">
+
+  <header class="topbar">
+    <a class="back" href="../index.html" aria-label="作品一覧へ戻る">←</a>
+    <div class="brand">
+      <span class="brand-day">DAY 11</span>
+      <h1>4コマスタジオ</h1>
+    </div>
+    <div class="top-actions">
+      <button id="soundBtn" class="icon-btn" type="button" aria-pressed="true" title="効果音 ON / OFF">🔊</button>
+      <button id="saveBtn" class="btn primary" type="button">PNGで保存</button>
+    </div>
+  </header>
+
+  <main class="split">
+    <!-- ===== 左：台本エディタ ===== -->
+    <section class="pane editor" id="paneEdit" aria-label="台本エディタ">
+      <div class="card">
+        <h2 class="card-title"><span class="dot y"></span>お題サンプル<small>ワンクリックでたたき台を入力</small></h2>
+        <div class="chips" id="samples"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title"><span class="dot c"></span>タイトル・レイアウト</h2>
+        <label class="field">
+          <span class="field-label">タイトル</span>
+          <input type="text" data-bind="title" maxlength="30" placeholder="例：定時退社あるある" autocomplete="off">
+        </label>
+        <div class="field">
+          <span class="field-label">レイアウト</span>
+          <div class="chips seg">
+            <button type="button" class="chip" data-set="layout" data-v="v">縦4コマ<small>X・SNS定番</small></button>
+            <button type="button" class="chip" data-set="layout" data-v="grid">2×2グリッド<small>Instagram向け</small></button>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" data-bind="labels"> 各コマに「起・承・転・結」ラベルを付ける</label>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title"><span class="dot y"></span>キャラクター<small>Aは左・Bは右に登場</small></h2>
+        <div class="char-grid" id="chars"></div>
+      </div>
+
+      <div id="panels"></div>
+
+      <div class="card foot-card">
+        <button id="resetBtn" class="btn ghost" type="button">台本をぜんぶクリア</button>
+        <p class="note">入力内容は自動でこのブラウザに保存されます。</p>
+      </div>
+    </section>
+
+    <!-- ===== 右：プレビュー ===== -->
+    <section class="pane preview" id="panePreview" aria-label="4コマ漫画プレビュー">
+      <div class="stage">
+        <canvas id="cv" role="img" aria-label="4コマ漫画のプレビュー"></canvas>
+      </div>
+      <div class="preview-actions">
+        <button id="saveBtn2" class="btn primary wide" type="button">⬇ PNG画像で保存</button>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="表示切り替え">
+    <button type="button" class="tab" data-tab="edit">✏️ 台本</button>
+    <button type="button" class="tab" data-tab="preview">👀 確認</button>
+    <button type="button" class="tab save" id="saveBtn3">⬇ 保存</button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+<script src="script.js"></script>
+</body>
+</html>
