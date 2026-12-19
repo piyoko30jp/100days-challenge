@@ -1,1280 +1,1202 @@
-'use strict';
-
 /* =========================================================
-   4コマスタジオ  (100日チャレンジ Day 11)
-   バニラJS + Canvas のみ。プレビューもPNG書き出しも同じ描画関数を使用。
+   Day 11 : ストーリー4コマ制作スタジオ
+   オカメインコの案内役1羽で、広告感なく物語として伝える4コマ
    ========================================================= */
+(() => {
+  'use strict';
 
-const STORE_KEY = 'day11-4koma-studio:v1';
-const FONT = '"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic","Meiryo",sans-serif';
-const INK = '#17171c';
-const SKIN = '#fff0e3';
-const CH = '#5a3a4a';   // キャラの線色（やわらかいココア）
-const TAU = Math.PI * 2;
+  // ---------- 定数 ----------
+  const STORAGE_KEY = 'okame4koma.v1';
+  const CHAR_KEY = 'okame4koma.char.v1';
+  const SHEET_SRC = 'assets/cockatiel_sheet.png';
+  const FONT = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Meiryo", sans-serif';
+  const INK = '#4A3728';
 
-/* ---------- マスターデータ ---------- */
-const ROLES = [
-  { id: 'normal',  label: 'ノーマル' },
-  { id: 'office',  label: '会社員（ネクタイ）' },
-  { id: 'boss',    label: '上司（眼鏡＋ヒゲ＋渋め髪）' },
-  { id: 'clerk',   label: '店員（エプロン＋キャップ）' },
-  { id: 'okan',    label: 'おかん（パーマ＋エプロン）' },
-  { id: 'student', label: '学生（制服＋リボン）' },
-];
-const COLORS = [
-  { name: 'ココア×さくら',     hair: '#7a5048', cloth: '#ffa6c9' },
-  { name: 'くろ×ラベンダー',   hair: '#3a3340', cloth: '#b9a2f0' },
-  { name: 'はちみつ×ミント',   hair: '#d9a441', cloth: '#8fe0c4' },
-  { name: 'ミルクティー×そら', hair: '#b88f6e', cloth: '#8ecbff' },
-  { name: 'ピンク髪×レモン',   hair: '#f08fb4', cloth: '#ffe27a' },
-  { name: 'ネイビー×コーラル', hair: '#36456e', cloth: '#ff9e8f' },
-];
-const EMOTIONS = [
-  { id: 'normal',   label: '通常',     icon: '😊' },
-  { id: 'joy',      label: '喜び',     icon: '😆' },
-  { id: 'surprise', label: '驚き',     icon: '😲' },
-  { id: 'gaan',     label: 'ガーン',   icon: '😱' },
-  { id: 'anger',    label: '怒り',     icon: '😠' },
-  { id: 'doya',     label: 'ドヤ',     icon: '😏' },
-  { id: 'zuko',     label: 'ズコーッ', icon: '🤪' },
-];
-const CAMERAS = [
-  { id: 'far',   label: '引き', sub: '全身' },
-  { id: 'bust',  label: 'バストアップ' },
-  { id: 'close', label: 'ドアップ', sub: '顔' },
-];
-const CASTS = [
-  { id: 'A',  label: 'Aだけ' },
-  { id: 'AB', label: 'ふたり' },
-  { id: 'B',  label: 'Bだけ' },
-];
-const SFX = ['ドン！', 'シーン…', 'ズコーッ', 'ピカーン！', 'えっ…', 'ガーン', 'ドヤッ', 'ワイワイ'];
-const KI = ['1', '2', '3', '4'];
+  const EXPRS = [
+    { id: 'normal', label: 'ふつう' },
+    { id: 'happy', label: 'うれしい' },
+    { id: 'idea', label: 'ひらめき' },
+    { id: 'surprise', label: 'びっくり' },
+    { id: 'worry', label: 'なやむ' },
+    { id: 'relax', label: 'のんびり' },
+  ];
+  // assets/cockatiel_sheet.png（1260×920、3列×2行）の各表情の範囲
+  const DEFAULT_BOXES = [
+    [61, 8, 297, 444], [445, 8, 369, 444], [895, 9, 310, 443],
+    [40, 468, 340, 444], [468, 468, 323, 444], [886, 468, 327, 444],
+  ];
+  const POSITIONS = [
+    { id: 'left', label: '左寄り' }, { id: 'center', label: '中央' }, { id: 'right', label: '右寄り' },
+  ];
+  const SIZES = [
+    { id: 'long', label: '引き' }, { id: 'bust', label: 'バストアップ' }, { id: 'up', label: 'ドアップ' },
+  ];
+  const BGS = [
+    { id: 'white', label: '白', cls: 'sw-white' },
+    { id: 'cream', label: 'やわらかいクリーム', cls: 'sw-cream' },
+    { id: 'blue', label: '淡いブルー（朝・静か）', cls: 'sw-blue' },
+    { id: 'dusk', label: '夕暮れ（回想）', cls: 'sw-dusk' },
+    { id: 'focus', label: '集中線', cls: 'sw-focus' },
+    { id: 'gloom', label: '縦線（しょんぼり）', cls: 'sw-gloom' },
+  ];
+  const STAGES = [
+    { kanji: '起', name: '日常のひとコマ', hint: 'ふとした瞬間や、季節の気づきから静かに始める' },
+    { kanji: '承', name: 'あるある・寄り道', hint: 'ささやかな悩みや、つい共感してしまう行動' },
+    { kanji: '転', name: 'ちいさな発見', hint: '商品・サービスとのさりげない出会い（売り込みすぎない）' },
+    { kanji: '結', name: '余韻・オチ', hint: 'ちょっと嬉しくなった変化や、クスッとするオチ' },
+  ];
+  const STAMPS = ['ふぅ…', 'ハッ！', 'ぽかぽか', 'あ…', 'ほっこり', 'きらーん', 'ドキッ', 'じーん'];
 
-const ENUM = {
-  role: ROLES.map(r => r.id),
-  emotion: EMOTIONS.map(e => e.id),
-  camera: CAMERAS.map(c => c.id),
-  cast: CASTS.map(c => c.id),
-};
+  const p = (expr, pos, size, bg, narration, dialogue, stamp) => ({ expr, pos, size, bg, narration, dialogue, stamp });
 
-/* ---------- サンプル台本 ---------- */
-const P = (narr, lineA, lineB, cast, emotion, emotionB, camera, sfx) =>
-  ({ narr, lineA, lineB, cast, emotion, emotionB, camera, sfx });
+  const TEMPLATES = [
+    {
+      name: '忙しい朝の小さな発見', tag: '時短・食品系イメージ',
+      title: '忙しい朝の小さな発見',
+      credit: { provider: '提供：ことりフーズ株式会社', memo: '作中のスープ：お湯をそそぐだけの「朝ポタ」', sns: '@kotori_foods' },
+      panels: [
+        p('relax', 'center', 'long', 'blue', '月曜日の朝。カーテンのすきまから光', 'ふぁ…あと5分だけ…', 'ふぅ…'),
+        p('worry', 'left', 'bust', 'gloom', '気づけば、出発の20分前', '朝ごはん…今日もぬきかなぁ', 'あ…'),
+        p('idea', 'right', 'bust', 'focus', '棚のおくに、もらったスープ', 'お湯をそそぐだけ…？', 'ハッ！'),
+        p('happy', 'center', 'bust', 'cream', '3分後', 'あったかいって、それだけでちょっと元気', 'ぽかぽか'),
+      ],
+    },
+    {
+      name: 'なんとなくモヤモヤする日', tag: '雑貨・癒やし系イメージ',
+      title: 'なんとなくモヤモヤする日',
+      credit: { provider: '制作：ことり舎', memo: '作中のキャンドル：ひのきの香り「しずく灯」', sns: '@kotorisha_zakka' },
+      panels: [
+        p('normal', 'center', 'long', 'blue', '雨の日曜日', 'なにもしてないのに、なんだかつかれた', 'ふぅ…'),
+        p('worry', 'left', 'bust', 'gloom', 'スマホをながめて、気づけば1時間', '…目がしょぼしょぼする', ''),
+        p('idea', 'right', 'bust', 'cream', '引き出しの奥に、前に買ったキャンドル', 'そういえば、これ使ってなかった', 'あ…'),
+        p('relax', 'center', 'long', 'dusk', '灯りをひとつ、ともしてみる', 'モヤモヤ、ちょっとだけ溶けたかも', 'ほっこり'),
+      ],
+    },
+    {
+      name: '知っていたようで知らなかったこと', tag: 'サービス・解説系イメージ',
+      title: '知っていたようで知らなかったこと',
+      credit: { provider: '提供：ことりポイント', memo: '紹介したもの：カードをまとめられるポイントアプリ', sns: '@kotori_point' },
+      panels: [
+        p('normal', 'center', 'bust', 'white', '財布の中は、ポイントカードでいっぱい', 'いつか使うつもりなんだよね', ''),
+        p('worry', 'left', 'bust', 'cream', 'でも、レジではいつも', '…あ、また出しそびれた', 'あ…'),
+        p('surprise', 'center', 'up', 'focus', 'アプリにまとめられるらしい', 'えっ、カード持ち歩かなくてよかったの！？', 'ハッ！'),
+        p('happy', 'right', 'long', 'cream', 'その夜', 'お財布すっきり！…次はレシートの整理かな', 'ほっこり'),
+      ],
+    },
+    {
+      name: 'ちょっとした失敗からのリカバリー', tag: '日常・便利グッズ系イメージ',
+      title: 'ちょっとした失敗からのリカバリー',
+      credit: { provider: '提供：ことり生活雑貨', memo: '作中のアイテム：ポーチに入るしみ抜きペン', sns: '@kotori_seikatsu' },
+      panels: [
+        p('happy', 'left', 'bust', 'cream', 'お気に入りのマグで、朝のコーヒー', '今日はいい日になりそう♪', 'ぽかぽか'),
+        p('surprise', 'center', 'up', 'focus', '…と思った、次の瞬間', 'あっ、シャツにこぼした！', 'ドキッ'),
+        p('idea', 'right', 'bust', 'blue', '出かける前、ポーチをごそごそ', 'そうだ、しみ抜きペン入れてたんだった', 'あ…'),
+        p('normal', 'center', 'long', 'white', 'トントン、と1分', 'ピンチのあとのほうが、ちょっと得意げ', 'ほっこり'),
+      ],
+    },
+  ];
 
-const SAMPLES = [
-  {
-    name: '完璧なプレゼン資料', title: '完璧なプレゼン資料', layout: 'v',
-    chars: { A: { role: 'boss', color: 1 }, B: { role: 'office', color: 3 } },
-    panels: [
-      P('会議室', 'プレゼンは『視覚情報』と『第一印象』がすべてだ。言葉よりスライドのインパクトで勝負するんだ', 'はい、課長！さすがの説得力です！', 'AB', 'normal', 'joy', 'bust', ''),
-      P('取引先へのプレゼン本番', 'では、まず弊社の新プロジェクトの核心を、この1枚目のスライドでご覧いただきましょう！', '（おっ、どんなカッコいいグラフが出るんだろう…！）', 'AB', 'doya', 'joy', 'bust', 'ピカーン！'),
-      P('スクリーンには、愛猫のドアップ写真『今日の夕飯』', 'いかがですか、この圧倒的な…って、あれ？', '…課長。それ、プライベートの写真フォルダのファイルです…', 'AB', 'surprise', 'surprise', 'bust', 'えっ…'),
-      P('なぜか取引先は大ウケ', 'こ、これは…！『社員の心のゆとり』を可視化したイメージ図です！', '強引すぎますよ課長！…なのに、先方の食いつきが異常にいいんですけど！？', 'AB', 'zuko', 'normal', 'far', 'ワイワイ'),
-    ],
-  },
-  {
-    name: 'カフェの注文', title: 'カフェの注文', layout: 'v',
-    chars: { A: { role: 'office', color: 2 }, B: { role: 'clerk', color: 0 } },
-    panels: [
-      P('おしゃれなカフェにて', 'いつもの、で。', '…初めてのご来店ですよね？', 'AB', 'doya', 'surprise', 'bust', ''),
-      P('', '（常連のフリ、一瞬でバレた）', '', 'A', 'gaan', '', 'close', 'シーン…'),
-      P('', 'あ、あの…アレ！アレをください！', 'アレ…ですね？（なんだ…？）', 'AB', 'surprise', 'normal', 'bust', 'えっ…'),
-      P('数分後', 'お冷やかい！', '大変お待たせしました、「アレ」です', 'AB', 'zuko', 'joy', 'far', 'ズコーッ'),
-    ],
-  },
-  {
-    name: 'ダイエットの決意', title: 'ダイエットの決意', layout: 'grid',
-    chars: { A: { role: 'student', color: 0 }, B: { role: 'normal', color: 4 } },
-    panels: [
-      P('月曜日の朝', '今日からダイエット！夜は炭水化物ぬく！', 'えらい！がんばれ！', 'AB', 'joy', 'joy', 'bust', 'ピカーン！'),
-      P('夜', 'サラダだけ…わたし、えらい…', '', 'A', 'normal', '', 'bust', ''),
-      P('深夜2時', '…ラーメン食べたい', 'お湯ならあるよ', 'AB', 'gaan', 'normal', 'bust', 'シーン…'),
-      P('10分後', 'カップ麺はお湯を飲んでるだけだから無罪！', '麺ごと食べてるよね？', 'AB', 'doya', 'zuko', 'far', 'ズコーッ'),
-    ],
-  },
-  {
-    name: 'ある日の買い物', title: 'ある日の買い物', layout: 'grid',
-    chars: { A: { role: 'okan', color: 1 }, B: { role: 'clerk', color: 2 } },
-    panels: [
-      P('スーパーの特売日', '卵98円！おひとり様1パック限り…', '', 'A', 'joy', '', 'bust', ''),
-      P('5分後', '上着を替えて再入場や！', '', 'A', 'doya', '', 'far', 'ドヤッ'),
-      P('レジにて', 'えっ…', 'お客様、3回目ですよね？', 'AB', 'surprise', 'normal', 'bust', 'えっ…'),
-      P('', 'ほな、また明日来るわ！', '明日は定休日です', 'AB', 'doya', 'normal', 'far', 'ガーン'),
-    ],
-  },
-];
+  const clone = (o) => JSON.parse(JSON.stringify(o));
 
-/* ---------- 状態 ---------- */
-function blankPanel() {
-  return { narr: '', lineA: '', lineB: '', cast: 'AB', emotion: 'normal', emotionB: '', camera: 'far', sfx: '' };
-}
-function blankState() {
-  return {
-    title: '', layout: 'v', labels: true, sound: true,
-    brief: { type: 'solve', product: '', f1: '', f2: '', f3: '', target: '', worry: '', cta: '' },
-    chars: { A: { role: 'office', color: 0 }, B: { role: 'boss', color: 3 } },
-    panels: [blankPanel(), blankPanel(), blankPanel(), blankPanel()],
-  };
-}
-function fromSample(s) {
-  const st = blankState();
-  st.title = s.title; st.layout = s.layout;
-  st.chars = JSON.parse(JSON.stringify(s.chars));
-  st.panels = s.panels.map(p => Object.assign(blankPanel(), p));
-  return st;
-}
-const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
-const pick = (v, list, d) => (list.includes(v) ? v : d);
-function sanitize(o) {
-  const st = blankState();
-  if (!o || typeof o !== 'object') return st;
-  st.title = str(o.title, 30);
-  st.layout = o.layout === 'grid' ? 'grid' : 'v';
-  st.labels = o.labels !== false;
-  st.sound = o.sound !== false;
-  const b = o.brief || {};
-  st.brief = { type: b.type === 'after' ? 'after' : 'solve', product: str(b.product, 30), f1: str(b.f1, 30), f2: str(b.f2, 30),
-    f3: str(b.f3, 30), target: str(b.target, 30), worry: str(b.worry, 40), cta: str(b.cta, 40) };
-  ['A', 'B'].forEach(k => {
-    const c = (o.chars && o.chars[k]) || {};
-    st.chars[k].role = pick(c.role, ENUM.role, st.chars[k].role);
-    const ci = Number(c.color);
-    st.chars[k].color = Number.isInteger(ci) && ci >= 0 && ci < COLORS.length ? ci : st.chars[k].color;
-  });
-  if (Array.isArray(o.panels)) {
-    st.panels = st.panels.map((d, i) => {
-      const p = o.panels[i] || {};
-      return {
-        narr: str(p.narr, 40), lineA: str(p.lineA, 60), lineB: str(p.lineB, 60),
-        cast: pick(p.cast, ENUM.cast, d.cast),
-        emotion: pick(p.emotion, ENUM.emotion, d.emotion),
-        emotionB: pick(p.emotionB, ['', ...ENUM.emotion], ''),
-        camera: pick(p.camera, ENUM.camera, d.camera),
-        sfx: str(p.sfx, 12),
-      };
+  function stateFromTemplate(t) {
+    return {
+      title: t.title,
+      layout: 'vertical',
+      creditOn: true,
+      credit: clone(t.credit),
+      panels: clone(t.panels),
+    };
+  }
+
+  function emptyState() {
+    return {
+      title: '',
+      layout: state ? state.layout : 'vertical',
+      creditOn: false,
+      credit: { provider: '', memo: '', sns: '' },
+      panels: [0, 1, 2, 3].map(() => p('normal', 'center', 'bust', 'white', '', '', '')),
+    };
+  }
+
+  // ---------- 状態 ----------
+  let state = null;
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const s = JSON.parse(raw);
+        if (s && Array.isArray(s.panels) && s.panels.length === 4) return s;
+      }
+    } catch (e) { /* noop */ }
+    return stateFromTemplate(TEMPLATES[0]);
+  }
+  state = loadState();
+
+  // ---------- DOM ----------
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const canvas = $('#comicCanvas');
+  const workspace = $('.workspace');
+  const toastEl = $('#toast');
+  const saveStateEl = $('#saveState');
+
+  let toastTimer = 0;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('is-show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('is-show'), 2600);
+  }
+
+  const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // =========================================================
+  //  キャラクター（スプライト）
+  // =========================================================
+  // sprite: { img, sx, sy, sw, sh, url, iw, ih }
+  let sprites = [];
+  let charLabel = '標準：オカメインコ';
+
+  function loadImage(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
     });
   }
-  return st;
-}
 
-let state;
-try { state = sanitize(JSON.parse(localStorage.getItem(STORE_KEY))); } catch (e) { state = null; }
-if (!state || !localStorage.getItem(STORE_KEY)) state = fromSample(SAMPLES[0]);
-
-let saveTimer = 0;
-function persist() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* 容量超過・プライベートモード等は無視 */ }
-  }, 200);
-}
-
-/* =========================================================
-   描画ユーティリティ
-   ========================================================= */
-function rng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6D2B79F5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-function rr(ctx, x, y, w, h, r) {
-  r = Math.min(r, w / 2, h / 2);
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-function fillStroke(ctx, fill) {
-  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-  ctx.stroke();
-}
-function shade(hex, amt) {
-  const n = parseInt(hex.slice(1), 16);
-  const c = v => Math.max(0, Math.min(255, v + amt));
-  return `rgb(${c(n >> 16)},${c((n >> 8) & 255)},${c(n & 255)})`;
-}
-function star4(ctx, x, y, r, fill) {
-  ctx.beginPath();
-  ctx.moveTo(x, y - r);
-  ctx.quadraticCurveTo(x + r * .12, y - r * .12, x + r, y);
-  ctx.quadraticCurveTo(x + r * .12, y + r * .12, x, y + r);
-  ctx.quadraticCurveTo(x - r * .12, y + r * .12, x - r, y);
-  ctx.quadraticCurveTo(x - r * .12, y - r * .12, x, y - r);
-  ctx.closePath();
-  ctx.fillStyle = fill; ctx.fill();
-}
-function flower(ctx, x, y, r, fill) {
-  ctx.fillStyle = fill;
-  for (let i = 0; i < 5; i++) {
-    const a = i / 5 * TAU;
-    ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * .62, y + Math.sin(a) * r * .62, r * .5, 0, TAU); ctx.fill();
+  async function loadDefaultCharacter() {
+    try {
+      const img = await loadImage(SHEET_SRC);
+      sprites = DEFAULT_BOXES.map(([sx, sy, sw, sh]) => ({
+        img, sx, sy, sw, sh, url: SHEET_SRC, iw: img.naturalWidth, ih: img.naturalHeight,
+      }));
+      charLabel = '標準：オカメインコ';
+    } catch (e) {
+      await loadFallbackCharacter();
+      toast('表情シート画像が見つからないため、簡易イラストで表示しています');
+    }
   }
-  ctx.fillStyle = '#ffcf3f';
-  ctx.beginPath(); ctx.arc(x, y, r * .38, 0, TAU); ctx.fill();
-}
-function sweat(ctx, x, y, s, lw) {
-  ctx.beginPath();
-  ctx.moveTo(x, y - s);
-  ctx.bezierCurveTo(x + s * .95, y + s * .1, x + s * .7, y + s * .95, x, y + s * .95);
-  ctx.bezierCurveTo(x - s * .7, y + s * .95, x - s * .95, y + s * .1, x, y - s);
-  ctx.lineWidth = lw * .8; ctx.strokeStyle = INK;
-  fillStroke(ctx, '#aee5ff');
-}
-function angerMark(ctx, x, y, s) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.strokeStyle = '#e1302a'; ctx.lineWidth = s * .2; ctx.lineCap = 'round';
-  for (let k = 0; k < 4; k++) {
-    ctx.save(); ctx.rotate(k * Math.PI / 2);
+
+  async function loadFallbackCharacter() {
+    const list = [];
+    for (const ex of EXPRS) {
+      const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(fallbackSvg(ex.id));
+      const img = await loadImage(url);
+      list.push({ img, sx: 0, sy: 0, sw: 400, sh: 440, url, iw: 400, ih: 440 });
+    }
+    sprites = list;
+    charLabel = '簡易イラスト（画像差し替え可）';
+  }
+
+  // 画像が無い場合のSVGオカメインコ
+  function fallbackSvg(expr) {
+    const o = '#6B4A3A';
+    let eyes = '', mouth = '', extra = '', wings = '';
+    const dot = (x) => `<circle cx="${x}" cy="200" r="11" fill="${o}"/><circle cx="${x + 4}" cy="196" r="3.5" fill="#fff"/>`;
+    switch (expr) {
+      case 'happy':
+        eyes = `<path d="M138 204 q14 -18 28 0 M234 204 q14 -18 28 0" stroke="${o}" stroke-width="7" fill="none" stroke-linecap="round"/>`;
+        mouth = `<path d="M188 236 q12 14 24 0" fill="#F08F86" stroke="${o}" stroke-width="4"/>`;
+        extra = `<path d="M70 120 l6 14 14 6 -14 6 -6 14 -6 -14 -14 -6 14 -6z M330 110 l5 11 11 5 -11 5 -5 11 -5 -11 -11 -5 11 -5z" fill="#F7C948"/>`;
+        wings = `<path d="M110 300 q-50 -40 -70 -10 q30 30 70 40z M290 300 q50 -40 70 -10 q-30 30 -70 40z" fill="#FFF6D2" stroke="${o}" stroke-width="6"/>`;
+        break;
+      case 'idea':
+        eyes = dot(152) + dot(248);
+        mouth = `<path d="M190 238 q10 10 20 0" fill="none" stroke="${o}" stroke-width="5" stroke-linecap="round"/>`;
+        extra = `<g transform="translate(300 40)"><circle cx="30" cy="30" r="24" fill="#FFF3A6" stroke="${o}" stroke-width="5"/><rect x="20" y="52" width="20" height="14" rx="3" fill="#C9CED6" stroke="${o}" stroke-width="4"/><path d="M30 -8v-10 M-6 8l-8-6 M66 8l8-6" stroke="#F2C230" stroke-width="5" stroke-linecap="round"/></g>`;
+        break;
+      case 'surprise':
+        eyes = `<circle cx="152" cy="200" r="15" fill="#fff" stroke="${o}" stroke-width="6"/><circle cx="248" cy="200" r="15" fill="#fff" stroke="${o}" stroke-width="6"/>`;
+        mouth = `<ellipse cx="200" cy="244" rx="12" ry="15" fill="#F08F86" stroke="${o}" stroke-width="4"/>`;
+        extra = `<path d="M60 160 l-24 -8 M58 190 l-26 4 M340 160 l24 -8 M342 190 l26 4" stroke="#7BB6D9" stroke-width="6" stroke-linecap="round"/>`;
+        break;
+      case 'worry':
+        eyes = dot(152) + dot(248) + `<path d="M132 168 l34 10 M268 168 l-34 10" stroke="${o}" stroke-width="6" stroke-linecap="round"/>`;
+        mouth = `<path d="M186 244 q7 -8 14 0 q7 8 14 0" fill="none" stroke="${o}" stroke-width="5" stroke-linecap="round"/>`;
+        extra = `<text x="300" y="110" font-size="70" font-weight="900" fill="#8CC7D2" font-family="sans-serif">?</text>`;
+        break;
+      case 'relax':
+        eyes = `<path d="M138 200 q14 12 28 0 M234 200 q14 12 28 0" stroke="${o}" stroke-width="7" fill="none" stroke-linecap="round"/>`;
+        mouth = `<path d="M192 238 q8 6 16 0" fill="none" stroke="${o}" stroke-width="5" stroke-linecap="round"/>`;
+        extra = `<path d="M320 120 c0 -14 22 -14 22 0 c0 -14 22 -14 22 0 c0 16 -22 26 -22 30 c0 -4 -22 -14 -22 -30z" fill="#F6A6B5"/>`;
+        break;
+      default:
+        eyes = dot(152) + dot(248);
+        mouth = `<path d="M190 238 q10 10 20 0" fill="none" stroke="${o}" stroke-width="5" stroke-linecap="round"/>`;
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="440" viewBox="0 0 400 440">
+      ${extra}
+      <path d="M195 70 q-10 -60 30 -60 q-30 30 -10 60z" fill="#F7DC6F" stroke="${o}" stroke-width="6" stroke-linejoin="round"/>
+      ${wings}
+      <path d="M100 330 q-40 40 -60 40 q60 10 90 -10z M300 330 q40 40 60 40 q-60 10 -90 -10z" fill="#FFF3C4" stroke="${o}" stroke-width="6" stroke-linejoin="round"/>
+      <ellipse cx="200" cy="320" rx="108" ry="92" fill="#FFF3C4" stroke="${o}" stroke-width="6"/>
+      <path d="M160 408 l-8 18 M176 408 l0 20 M232 408 l8 18 M224 408 l0 20" stroke="#F2A7A0" stroke-width="7" stroke-linecap="round"/>
+      <ellipse cx="200" cy="200" rx="112" ry="104" fill="#F9E27D" stroke="${o}" stroke-width="6"/>
+      <circle cx="128" cy="232" r="22" fill="#F6A89A" opacity=".8"/><circle cx="272" cy="232" r="22" fill="#F6A89A" opacity=".8"/>
+      ${eyes}
+      <path d="M182 214 q18 -12 36 0 q-2 18 -18 22 q-16 -4 -18 -22z" fill="#F4B9A6" stroke="${o}" stroke-width="5" stroke-linejoin="round"/>
+      ${mouth}
+    </svg>`;
+  }
+
+  // ----- アップロード画像の処理 -----
+  function imageToCanvas(img, maxSide) {
+    const k = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k);
+    c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  }
+
+  // 枠の外周から連続する白っぽい部分を透過
+  function removeWhiteBackground(c) {
+    const ctx = c.getContext('2d');
+    const { width: w, height: h } = c;
+    const im = ctx.getImageData(0, 0, w, h);
+    const d = im.data;
+    const isBg = (i) => {
+      const r = d[i], g = d[i + 1], b = d[i + 2], a = d[i + 3];
+      if (a < 20) return true;
+      return r > 232 && g > 232 && b > 228 && Math.max(r, g, b) - Math.min(r, g, b) < 22;
+    };
+    const seen = new Uint8Array(w * h);
+    const stack = [];
+    const push = (x, y) => {
+      const k = y * w + x;
+      if (seen[k]) return;
+      seen[k] = 1;
+      if (isBg(k * 4)) stack.push(k);
+    };
+    for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
+    for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+    while (stack.length) {
+      const k = stack.pop();
+      d[k * 4 + 3] = 0;
+      const x = k % w, y = (k - x) / w;
+      if (x > 0) push(x - 1, y);
+      if (x < w - 1) push(x + 1, y);
+      if (y > 0) push(x, y - 1);
+      if (y < h - 1) push(x, y + 1);
+    }
+    // 境界をなじませる
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const k = y * w + x, i = k * 4;
+        if (d[i + 3] === 0) continue;
+        if (d[i - 1] === 0 || d[i + 7] === 0 || d[i - w * 4 + 3] === 0 || d[i + w * 4 + 3] === 0) {
+          const light = (d[i] + d[i + 1] + d[i + 2]) / 3;
+          if (light > 215) d[i + 3] = 110;
+        }
+      }
+    }
+    ctx.putImageData(im, 0, 0);
+  }
+
+  function trimCanvas(c) {
+    const ctx = c.getContext('2d');
+    const { width: w, height: h } = c;
+    const d = ctx.getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (d[(y * w + x) * 4 + 3] > 24) {
+          if (x < x0) x0 = x; if (x > x1) x1 = x;
+          if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+      }
+    }
+    if (x1 < 0) return c;
+    const pad = 4;
+    x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
+    x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+    const out = document.createElement('canvas');
+    out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+    out.getContext('2d').drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+    return out;
+  }
+
+  function canvasSprite(c) {
+    return { img: c, sx: 0, sy: 0, sw: c.width, sh: c.height, url: c.toDataURL('image/png'), iw: c.width, ih: c.height };
+  }
+
+  async function applyCustomCharacter(dataUrl, mode, removeWhite) {
+    const img = await loadImage(dataUrl);
+    const base = imageToCanvas(img, 1800);
+    const cells = [];
+    if (mode === 'sheet') {
+      const cw = base.width / 3, ch = base.height / 2;
+      for (let r = 0; r < 2; r++) {
+        for (let col = 0; col < 3; col++) {
+          const c = document.createElement('canvas');
+          c.width = Math.round(cw); c.height = Math.round(ch);
+          c.getContext('2d').drawImage(base, col * cw, r * ch, cw, ch, 0, 0, c.width, c.height);
+          cells.push(c);
+        }
+      }
+    } else {
+      cells.push(base);
+    }
+    const processed = cells.map((c) => {
+      if (removeWhite) removeWhiteBackground(c);
+      return canvasSprite(trimCanvas(c));
+    });
+    sprites = mode === 'sheet' ? processed : EXPRS.map(() => processed[0]);
+    charLabel = mode === 'sheet' ? 'カスタム：6表情シート' : 'カスタム：単体画像';
+  }
+
+  function thumbHtml(sprite, size) {
+    if (!sprite) return `<span class="thumb" style="width:${size}px;height:${size}px"></span>`;
+    const k = size / Math.max(sprite.sw, sprite.sh);
+    const ox = (size - sprite.sw * k) / 2 - sprite.sx * k;
+    const oy = (size - sprite.sh * k) / 2 - sprite.sy * k;
+    return `<span class="thumb" style="width:${size}px;height:${size}px;background-image:url('${sprite.url}');background-size:${sprite.iw * k}px ${sprite.ih * k}px;background-position:${ox}px ${oy}px"></span>`;
+  }
+
+  function refreshCharacterUI() {
+    $('#charSource').textContent = charLabel;
+    $('#charStrip').innerHTML = EXPRS.map((ex, i) =>
+      `<figure>${thumbHtml(sprites[i], 64)}<figcaption>${ex.label}</figcaption></figure>`).join('');
+    $$('.expr-chip').forEach((btn) => {
+      const i = EXPRS.findIndex((e) => e.id === btn.dataset.expr);
+      btn.querySelector('.thumb').outerHTML = thumbHtml(sprites[i], 40);
+    });
+  }
+
+  // =========================================================
+  //  エディタUI
+  // =========================================================
+  function buildTemplates() {
+    $('#templateGrid').innerHTML = TEMPLATES.map((t, i) =>
+      `<button type="button" class="template-btn" data-template="${i}">
+        <strong>${i + 1}. ${escapeHtml(t.name)}</strong><span>${escapeHtml(t.tag)}</span>
+      </button>`).join('');
+  }
+
+  function buildPanelEditors() {
+    $('#panelEditors').innerHTML = STAGES.map((st, i) => `
+      <div class="card panel-card" data-panel="${i}">
+        <div class="panel-head">
+          <span class="panel-num">${i + 1}</span>
+          <div>
+            <h3><em>${st.kanji}</em>${st.name}</h3>
+            <p>${st.hint}</p>
+          </div>
+        </div>
+        <label class="label">状況・ナレーション <span class="opt">（任意・枠の上の小さなモノローグ）</span>
+          <input type="text" class="field" data-field="narration" maxlength="40">
+        </label>
+        <label class="label">キャラのセリフ（吹き出し）
+          <textarea class="field" data-field="dialogue" rows="2" maxlength="60" placeholder="Enterで改行すると、吹き出しの改行位置を指定できます"></textarea>
+        </label>
+        <label class="label">描き文字スタンプ <span class="opt">（任意）</span>
+          <input type="text" class="field" data-field="stamp" maxlength="10" placeholder="自由入力もできます">
+        </label>
+        <div class="stamp-chips">
+          <button type="button" class="chip none" data-stamp="">なし</button>
+          ${STAMPS.map((s) => `<button type="button" class="chip" data-stamp="${s}">${s}</button>`).join('')}
+        </div>
+        <p class="subsection-title">表情</p>
+        <div class="expr-chips">
+          ${EXPRS.map((ex) => `<button type="button" class="expr-chip" data-expr="${ex.id}"><span class="thumb"></span>${ex.label}</button>`).join('')}
+        </div>
+        <div class="opt-grid">
+          <div class="label">配置
+            <div class="segmented small" data-group="pos">
+              ${POSITIONS.map((o) => `<button type="button" data-val="${o.id}">${o.label}</button>`).join('')}
+            </div>
+          </div>
+          <div class="label">サイズ
+            <div class="segmented small" data-group="size">
+              ${SIZES.map((o) => `<button type="button" data-val="${o.id}">${o.label}</button>`).join('')}
+            </div>
+          </div>
+        </div>
+        <p class="subsection-title">背景トーン</p>
+        <div class="bg-swatches">
+          ${BGS.map((b) => `<button type="button" class="bg-swatch" data-bg="${b.id}"><i class="${b.cls}"></i>${b.label}</button>`).join('')}
+        </div>
+      </div>`).join('');
+  }
+
+  function syncEditorFromState() {
+    $('#titleInput').value = state.title || '';
+    $('#creditOn').checked = !!state.creditOn;
+    $('#creditProvider').value = state.credit.provider || '';
+    $('#creditMemo').value = state.credit.memo || '';
+    $('#creditSns').value = state.credit.sns || '';
+    $('#creditFields').classList.toggle('is-off', !state.creditOn);
+    $$('.panel-card').forEach((card) => syncPanelCard(card));
+    syncLayoutButtons();
+  }
+
+  function syncPanelCard(card) {
+    const pn = state.panels[+card.dataset.panel];
+    $$('[data-field]', card).forEach((el) => {
+      if (document.activeElement !== el) el.value = pn[el.dataset.field] || '';
+    });
+    $$('[data-stamp]', card).forEach((b) => b.classList.toggle('is-active', b.dataset.stamp === (pn.stamp || '')));
+    $$('[data-expr]', card).forEach((b) => b.classList.toggle('is-active', b.dataset.expr === pn.expr));
+    $$('[data-group="pos"] button', card).forEach((b) => b.classList.toggle('is-active', b.dataset.val === pn.pos));
+    $$('[data-group="size"] button', card).forEach((b) => b.classList.toggle('is-active', b.dataset.val === pn.size));
+    $$('[data-bg]', card).forEach((b) => b.classList.toggle('is-active', b.dataset.bg === pn.bg));
+  }
+
+  function syncLayoutButtons() {
+    $$('[data-layout]').forEach((b) => b.classList.toggle('is-active', b.dataset.layout === state.layout));
+    workspace.dataset.layout = state.layout;
+  }
+
+  function hasContent() {
+    return state.panels.some((pn) => (pn.dialogue || pn.narration || '').trim());
+  }
+
+  function bindEvents() {
+    $('#titleInput').addEventListener('input', (e) => { state.title = e.target.value; changed(); });
+    $('#creditOn').addEventListener('change', (e) => {
+      state.creditOn = e.target.checked;
+      $('#creditFields').classList.toggle('is-off', !state.creditOn);
+      changed();
+    });
+    [['#creditProvider', 'provider'], ['#creditMemo', 'memo'], ['#creditSns', 'sns']].forEach(([sel, key]) => {
+      $(sel).addEventListener('input', (e) => { state.credit[key] = e.target.value; changed(); });
+    });
+
+    $('#templateGrid').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-template]');
+      if (!btn) return;
+      const t = TEMPLATES[+btn.dataset.template];
+      if (hasContent() && !confirm(`「${t.name}」で4コマを上書きします。よろしいですか？`)) return;
+      const layout = state.layout;
+      state = stateFromTemplate(t);
+      state.layout = layout;
+      syncEditorFromState();
+      changed();
+      toast(`テンプレート「${t.name}」を入力しました`);
+    });
+
+    const panelsRoot = $('#panelEditors');
+    panelsRoot.addEventListener('input', (e) => {
+      const el = e.target.closest('[data-field]');
+      if (!el) return;
+      const card = el.closest('.panel-card');
+      state.panels[+card.dataset.panel][el.dataset.field] = el.value;
+      if (el.dataset.field === 'stamp') syncPanelCard(card);
+      changed();
+    });
+    panelsRoot.addEventListener('click', (e) => {
+      const card = e.target.closest('.panel-card');
+      if (!card) return;
+      const pn = state.panels[+card.dataset.panel];
+      const stampBtn = e.target.closest('[data-stamp]');
+      const exprBtn = e.target.closest('[data-expr]');
+      const segBtn = e.target.closest('[data-group] button');
+      const bgBtn = e.target.closest('[data-bg]');
+      if (stampBtn) pn.stamp = stampBtn.dataset.stamp;
+      else if (exprBtn) pn.expr = exprBtn.dataset.expr;
+      else if (segBtn) pn[segBtn.parentElement.dataset.group] = segBtn.dataset.val;
+      else if (bgBtn) pn.bg = bgBtn.dataset.bg;
+      else return;
+      syncPanelCard(card);
+      changed();
+    });
+
+    $$('[data-layout]').forEach((b) => b.addEventListener('click', () => {
+      state.layout = b.dataset.layout;
+      syncLayoutButtons();
+      changed();
+    }));
+
+    $$('.mobile-tabs [data-tab]').forEach((b) => b.addEventListener('click', () => {
+      $$('.mobile-tabs [data-tab]').forEach((x) => x.classList.toggle('is-active', x === b));
+      workspace.dataset.view = b.dataset.tab;
+      window.scrollTo({ top: 0 });
+      requestRender();
+    }));
+
+    ['#exportBtn', '#exportBtn2'].forEach((s) => $(s).addEventListener('click', exportPng));
+    ['#copyScriptBtn', '#copyScriptBtn2'].forEach((s) => $(s).addEventListener('click', copyScript));
+
+    $('#clearAll').addEventListener('click', () => {
+      if (!confirm('タイトル・4コマの台本・クレジットをすべて空にします。よろしいですか？')) return;
+      state = emptyState();
+      syncEditorFromState();
+      changed();
+      toast('台本をクリアしました');
+    });
+
+    // キャラ画像
+    let upMode = 'sheet';
+    $$('[data-upmode]').forEach((b) => b.addEventListener('click', () => {
+      upMode = b.dataset.upmode;
+      $$('[data-upmode]').forEach((x) => x.classList.toggle('is-active', x === b));
+    }));
+    $('#charUpload').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      if (!file.type.startsWith('image/')) { toast('画像ファイルを選んでください'); return; }
+      try {
+        const rawUrl = await readAsDataUrl(file);
+        const shrunk = imageToCanvas(await loadImage(rawUrl), 1800);
+        const dataUrl = shrunk.toDataURL(file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', 0.92);
+        const removeWhite = $('#removeWhite').checked;
+        await applyCustomCharacter(dataUrl, upMode, removeWhite);
+        refreshCharacterUI();
+        requestRender();
+        try {
+          localStorage.setItem(CHAR_KEY, JSON.stringify({ dataUrl, mode: upMode, removeWhite }));
+          toast('キャラクター画像を差し替えました');
+        } catch (err) {
+          toast('差し替えました（画像が大きいため、再読み込み後は標準に戻ります）');
+        }
+      } catch (err) {
+        console.error(err);
+        toast('画像を読み込めませんでした');
+      }
+    });
+    $('#charReset').addEventListener('click', async () => {
+      localStorage.removeItem(CHAR_KEY);
+      await loadDefaultCharacter();
+      refreshCharacterUI();
+      requestRender();
+      toast('標準のオカメインコに戻しました');
+    });
+
+    // プレビューのサイズ追従
+    if ('ResizeObserver' in window) new ResizeObserver(() => requestRender()).observe($('.canvas-wrap'));
+    else window.addEventListener('resize', requestRender);
+  }
+
+  function readAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = reject;
+      r.readAsDataURL(file);
+    });
+  }
+
+  // ---------- 自動保存 ----------
+  let saveTimer = 0;
+  function changed() {
+    requestRender();
+    saveStateEl.textContent = '保存中…';
+    saveStateEl.classList.add('is-saving');
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        const d = new Date();
+        saveStateEl.textContent = `下書き保存済み ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      } catch (e) {
+        saveStateEl.textContent = '保存できませんでした';
+      }
+      saveStateEl.classList.remove('is-saving');
+    }, 400);
+  }
+
+  // =========================================================
+  //  漫画の描画（プレビュー・書き出し共通）
+  // =========================================================
+  function hasCredit() {
+    const c = state.credit;
+    return state.creditOn && !!((c.provider || '').trim() || (c.memo || '').trim() || (c.sns || '').trim());
+  }
+
+  function getMetrics() {
+    const credit = hasCredit();
+    const hasTitle = !!(state.title || '').trim();
+    if (state.layout === 'grid') {
+      const W = 1080, pad = 40, gap = 22;
+      const pw = (W - pad * 2 - gap) / 2, ph = pw;
+      const titleH = hasTitle ? 118 : pad;
+      const rects = [0, 1, 2, 3].map((i) => ({
+        x: pad + (i % 2) * (pw + gap), y: titleH + Math.floor(i / 2) * (ph + gap), w: pw, h: ph,
+      }));
+      const panelsBottom = titleH + ph * 2 + gap;
+      const creditH = credit ? 84 : 0;
+      return { W, H: panelsBottom + creditH + pad, pad, rects, titleH, fs: 21, titleFs: 42, creditY: panelsBottom, creditH, grid: true };
+    }
+    const W = 800, pad = 32, gap = 20, pw = W - pad * 2, ph = 430;
+    const titleH = hasTitle ? 104 : pad;
+    const rects = [0, 1, 2, 3].map((i) => ({ x: pad, y: titleH + i * (ph + gap), w: pw, h: ph }));
+    const panelsBottom = titleH + ph * 4 + gap * 3;
+    const creditH = credit ? 80 : 0;
+    return { W, H: panelsBottom + creditH + pad, pad, rects, titleH, fs: 24, titleFs: 34, creditY: panelsBottom, creditH, grid: false };
+  }
+
+  function mulberry32(a) {
+    return () => {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
     ctx.beginPath();
-    ctx.moveTo(s * .22, s * .8);
-    ctx.quadraticCurveTo(s * .22, s * .22, s * .8, s * .22);
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  const NO_LINE_START = '、。，．・：；？！ー〜…」』）】ぁぃぅぇぉっゃゅょァィゥェォッャュョ♪';
+  function wrapText(ctx, text, maxW) {
+    const lines = [];
+    String(text).split('\n').forEach((para) => {
+      let line = '';
+      for (const ch of Array.from(para)) {
+        const test = line + ch;
+        if (line && ctx.measureText(test).width > maxW && !NO_LINE_START.includes(ch)) {
+          lines.push(line);
+          line = ch;
+        } else {
+          line = test;
+        }
+      }
+      lines.push(line);
+    });
+    return lines.filter((l, i, arr) => l !== '' || (i > 0 && i < arr.length - 1));
+  }
+
+  // 行数を変えずに、できるだけ各行の長さをそろえる
+  function wrapBalanced(ctx, text, maxW) {
+    const base = wrapText(ctx, text, maxW);
+    if (base.length <= 1) return base;
+    let lo = maxW * 0.35, hi = maxW;
+    for (let i = 0; i < 14; i++) {
+      const mid = (lo + hi) / 2;
+      if (wrapText(ctx, text, mid).length <= base.length) hi = mid; else lo = mid;
+    }
+    return wrapText(ctx, text, hi);
+  }
+
+  function renderComic(ctx, scale) {
+    const m = getMetrics();
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.textBaseline = 'middle';
+
+    // 紙面
+    ctx.fillStyle = '#FFFDF7';
+    ctx.fillRect(0, 0, m.W, m.H);
+    const rnd = mulberry32(7);
+    ctx.fillStyle = 'rgba(120, 90, 60, 0.035)';
+    for (let i = 0; i < 900; i++) ctx.fillRect(rnd() * m.W, rnd() * m.H, 1.4, 1.4);
+
+    // タイトル
+    const title = (state.title || '').trim();
+    if (title) {
+      ctx.font = `900 ${m.titleFs}px ${FONT}`;
+      let fs = m.titleFs;
+      while (ctx.measureText(title).width > m.W - m.pad * 2 - 20 && fs > 18) {
+        fs -= 1;
+        ctx.font = `900 ${fs}px ${FONT}`;
+      }
+      const tw = ctx.measureText(title).width;
+      const cy = m.titleH / 2 + 4;
+      ctx.fillStyle = '#FFE9A3';
+      roundRectPath(ctx, m.W / 2 - tw / 2 - 10, cy + fs * 0.05, tw + 20, fs * 0.5, fs * 0.25);
+      ctx.fill();
+      ctx.fillStyle = '#3E2C22';
+      ctx.textAlign = 'center';
+      ctx.fillText(title, m.W / 2, cy);
+      // 小さな飾り
+      ctx.fillStyle = '#F2C94C';
+      [[-1, 0], [1, 0]].forEach(([s]) => {
+        const x = m.W / 2 + s * (tw / 2 + 30);
+        drawSparkle(ctx, x, cy - 2, fs * 0.22);
+      });
+    }
+
+    state.panels.forEach((pn, i) => drawPanel(ctx, pn, m.rects[i], i, m));
+
+    if (hasCredit()) drawCredit(ctx, m);
+  }
+
+  function drawSparkle(ctx, x, y, r) {
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.quadraticCurveTo(x, y, x, y + r);
+    ctx.quadraticCurveTo(x, y, x - r, y);
+    ctx.quadraticCurveTo(x, y, x, y - r);
+    ctx.fill();
+  }
+
+  function charGeometry(pn, w, h, sprite, hasBubble) {
+    const conf = {
+      long: { k: 0.6, fy: 1.0, ty: h - 12 },
+      bust: { k: 1.16, fy: 0.4, ty: h * 0.56 },
+      up: { k: 1.75, fy: 0.36, ty: h * 0.6 },
+    }[pn.size] || { k: 1.16, fy: 0.4, ty: h * 0.56 };
+    const ch = Math.min(conf.k * h, pn.size === 'up' ? w * 1.35 : w * 1.05);
+    const aspect = sprite ? sprite.sw / sprite.sh : 0.75;
+    const cw = ch * aspect;
+    let fx = { left: 0.28, center: 0.5, right: 0.72 }[pn.pos] ?? 0.5;
+    if (pn.size === 'up') fx = { left: 0.36, center: 0.5, right: 0.64 }[pn.pos] ?? 0.5;
+    if (pn.pos === 'center' && hasBubble && pn.size !== 'up') fx -= 0.08;
+    const cx = w * fx;
+    const top = conf.ty - conf.fy * ch;
+    return { cx, top, cw, ch, faceX: cx, faceY: Math.max(h * 0.18, Math.min(h * 0.75, top + ch * 0.32)) };
+  }
+
+  function drawPanel(ctx, pn, r, idx, m) {
+    const { x, y, w, h } = r;
+    const fs = m.fs;
+    const sprite = sprites[Math.max(0, EXPRS.findIndex((e) => e.id === pn.expr))];
+    const dialogue = (pn.dialogue || '').trim();
+    const narration = (pn.narration || '').trim();
+    const stamp = (pn.stamp || '').trim();
+    const g = charGeometry(pn, w, h, sprite, !!dialogue);
+
+    ctx.save();
+    ctx.translate(x, y);
+    roundRectPath(ctx, 0, 0, w, h, 6);
+    ctx.save();
+    ctx.clip();
+
+    drawBackground(ctx, pn.bg, w, h, idx, g);
+
+    // キャラクター
+    if (sprite) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(sprite.img, sprite.sx, sprite.sy, sprite.sw, sprite.sh, g.cx - g.cw / 2, g.top, g.cw, g.ch);
+    }
+
+    // ----- テキスト配置 -----
+    const margin = Math.round(fs * 0.7);
+    let narrBox = null;
+    if (narration) narrBox = layoutNarration(ctx, narration, w, fs, m.grid);
+
+    let bubble = null;
+    if (dialogue) {
+      ctx.font = `700 ${fs}px ${FONT}`;
+      const maxTextW = w * (m.grid ? 0.5 : 0.42);
+      const lines = wrapBalanced(ctx, dialogue, maxTextW);
+      const lh = fs * 1.45;
+      const tw = Math.max(...lines.map((l) => ctx.measureText(l).width));
+      const padX = fs * 0.95, padY = fs * 0.75;
+      const bw = tw + padX * 2, bh = lines.length * lh + padY * 2 - (lh - fs);
+      const side = pn.pos === 'right' ? 'left' : 'right';
+      let bx = side === 'right' ? w - bw - margin : margin;
+      let by = margin;
+      if (narrBox && bx < narrBox.w + 6) by = narrBox.h + fs * 0.6;
+      // キャラの顔に重なりすぎないように
+      by = Math.min(by, h - bh - margin);
+      bubble = { x: bx, y: by, w: bw, h: bh, lines, lh, side };
+    }
+
+    if (stamp) drawStamp(ctx, stamp, w, h, fs, bubble, narrBox, g, idx, margin);
+    if (bubble) drawBubble(ctx, bubble, g, fs);
+    if (narrBox) drawNarration(ctx, narrBox, fs);
+
+    ctx.restore(); // clip
+
+    // 枠線
+    roundRectPath(ctx, 0, 0, w, h, 6);
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = INK;
     ctx.stroke();
+
+    if (m.grid) {
+      // 読む順番の小さな番号
+      ctx.fillStyle = INK;
+      ctx.font = `700 13px ${FONT}`;
+      ctx.textAlign = 'right';
+      ctx.globalAlpha = 0.55;
+      ctx.fillText(String(idx + 1), w - 9, h - 12);
+      ctx.globalAlpha = 1;
+    }
     ctx.restore();
   }
-  ctx.restore();
-}
-function exclaim(ctx, x, y, s, rot) {
-  ctx.save();
-  ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
-  ctx.lineWidth = 0.14; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-.34, -1); ctx.lineTo(.34, -1); ctx.lineTo(.14, .42); ctx.lineTo(-.14, .42); ctx.closePath();
-  ctx.fillStyle = INK; ctx.stroke(); ctx.fill();
-  ctx.beginPath(); ctx.arc(0, .8, .24, 0, TAU); ctx.stroke(); ctx.fill();
-  ctx.restore();
-}
 
-/* ---------- レイアウト ---------- */
-function layoutInfo(layout) {
-  if (layout === 'grid') {
-    const pad = 32, gap = 20, pw = 432, ph = 420, tH = 108, foot = 40;
-    const W = pad * 2 + pw * 2 + gap;
-    const H = pad + tH + gap + ph * 2 + gap + foot;
-    const rects = [0, 1, 2, 3].map(i => ({
-      x: pad + (i % 2) * (pw + gap), y: pad + tH + gap + Math.floor(i / 2) * (ph + gap), w: pw, h: ph,
-    }));
-    return { W, H, pad, tH, rects, fs: 20, foot, minFs: 13 };
-  }
-  const pad = 28, gap = 16, pw = 664, ph = 288, tH = 96, foot = 40;
-  const W = pad * 2 + pw;
-  const H = pad + tH + gap + ph * 4 + gap * 3 + foot;
-  const rects = [0, 1, 2, 3].map(i => ({ x: pad, y: pad + tH + gap + i * (ph + gap), w: pw, h: ph }));
-  return { W, H, pad, tH, rects, fs: 22, foot, minFs: 14 };
-}
-
-/* =========================================================
-   背景（感情エフェクト）
-   ========================================================= */
-function gradBg(ctx, w, h, c1, c2) {
-  const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, c1); g.addColorStop(1, c2);
-  ctx.fillStyle = g;
-  ctx.fillRect(-w, -h, w * 3, h * 3);
-}
-
-function drawBackground(ctx, emo, w, h, seed) {
-  const rnd = rng(seed * 7919 + 17);
-  const diag = Math.hypot(w, h);
-  const m = Math.min(w, h);
-  switch (emo) {
-    case 'joy': {
-      gradBg(ctx, w, h, '#fff3f8', '#eee6ff');
-      const cols = ['#ffb3d1', '#ffffff', '#d4c4ff', '#bff0e4'];
-      for (let i = 0; i < 11; i++) flower(ctx, rnd() * w, rnd() * h, 9 + rnd() * 9, cols[i % cols.length]);
-      for (let i = 0; i < 9; i++) star4(ctx, rnd() * w, rnd() * h, 8 + rnd() * 12, '#ffb84d');
-      break;
-    }
-    case 'surprise': {
-      ctx.fillStyle = '#fff'; ctx.fillRect(-w, -h, w * 3, h * 3);
-      const cx = w / 2, cy = h * .5;
-      ctx.fillStyle = INK;
-      for (let i = 0; i < 100; i++) {
-        const a = i / 100 * TAU + (rnd() - .5) * .04;
-        const hw = .004 + rnd() * .02;
-        const r0 = m * (.3 + rnd() * .16);
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
-        ctx.lineTo(cx + Math.cos(a - hw) * diag, cy + Math.sin(a - hw) * diag);
-        ctx.lineTo(cx + Math.cos(a + hw) * diag, cy + Math.sin(a + hw) * diag);
-        ctx.closePath(); ctx.fill();
-      }
-      break;
-    }
-    case 'gaan': {
-      gradBg(ctx, w, h, '#6a5fa0', '#2b2652');
-      ctx.fillStyle = 'rgba(8,12,30,.55)';
-      const n = 16;
-      for (let i = 0; i < n; i++) {
-        const x = (i + rnd() * .6) * w / n, bw = 6 + rnd() * 12, bh = h * (.28 + rnd() * .4);
-        ctx.fillRect(x, 0, bw, bh);
-      }
-      break;
-    }
-    case 'anger': {
-      ctx.fillStyle = '#fff1ea'; ctx.fillRect(-w, -h, w * 3, h * 3);
-      const cx = w / 2, cy = h * .52;
-      [[1, '#ffc9b6'], [.72, '#ff9a7c']].forEach(([k, col]) => {
-        ctx.beginPath();
-        const N = 28;
-        for (let i = 0; i < N * 2; i++) {
-          const a = i / (N * 2) * TAU + (k === 1 ? 0 : .06);
-          const r = (i % 2 ? m * .46 : diag * .5 * (.85 + rnd() * .3)) * k;
-          const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
-          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  function drawBackground(ctx, bg, w, h, idx, g) {
+    const rnd = mulberry32(31 + idx * 101);
+    switch (bg) {
+      case 'cream': {
+        ctx.fillStyle = '#FFF5DD';
+        ctx.fillRect(0, 0, w, h);
+        const rg = ctx.createRadialGradient(w / 2, h * 0.45, 10, w / 2, h * 0.45, Math.max(w, h) * 0.7);
+        rg.addColorStop(0, 'rgba(255,255,255,0.7)');
+        rg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(242, 201, 76, 0.18)';
+        for (let i = 0; i < 26; i++) {
+          ctx.beginPath();
+          ctx.arc(rnd() * w, rnd() * h, 2 + rnd() * 3, 0, Math.PI * 2);
+          ctx.fill();
         }
-        ctx.closePath(); ctx.fillStyle = col; ctx.fill();
-      });
-      break;
-    }
-    case 'doya': {
-      ctx.fillStyle = '#fff0f7'; ctx.fillRect(-w, -h, w * 3, h * 3);
-      const cx = w / 2, cy = h * .56;
-      ctx.fillStyle = '#ffd3e8';
-      for (let i = 0; i < 28; i += 2) {
-        const a0 = i / 28 * TAU, a1 = (i + 1) / 28 * TAU;
-        ctx.beginPath(); ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + Math.cos(a0) * diag, cy + Math.sin(a0) * diag);
-        ctx.lineTo(cx + Math.cos(a1) * diag, cy + Math.sin(a1) * diag);
-        ctx.closePath(); ctx.fill();
+        break;
       }
-      for (let i = 0; i < 8; i++) star4(ctx, rnd() * w, rnd() * h, 8 + rnd() * 12, '#fff');
-      break;
-    }
-    case 'zuko': {
-      ctx.fillStyle = '#f4f0ff'; ctx.fillRect(-w, -h, w * 3, h * 3);
-      for (let i = 0; i < 30; i++) {
-        const len = w * (.25 + rnd() * .5), x = rnd() * (w * 1.2 - len) - w * .1, y = rnd() * h * 1.1 - h * .05;
-        ctx.strokeStyle = `rgba(23,23,28,${.35 + rnd() * .4})`; ctx.lineWidth = 1 + rnd() * 3;
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y); ctx.stroke();
+      case 'blue': {
+        const lg = ctx.createLinearGradient(0, 0, 0, h);
+        lg.addColorStop(0, '#D8E8F6');
+        lg.addColorStop(1, '#F7FAFD');
+        ctx.fillStyle = lg;
+        ctx.fillRect(0, 0, w, h);
+        // 窓からの光
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        for (let i = 0; i < 3; i++) {
+          const x0 = w * (0.55 + i * 0.13);
+          ctx.beginPath();
+          ctx.moveTo(x0, 0);
+          ctx.lineTo(x0 + w * 0.06, 0);
+          ctx.lineTo(x0 - w * 0.22, h);
+          ctx.lineTo(x0 - w * 0.3, h);
+          ctx.closePath();
+          ctx.fill();
+        }
+        break;
       }
-      break;
-    }
-    default: {
-      gradBg(ctx, w, h, '#ffffff', '#ffeef6');
-      ctx.fillStyle = 'rgba(185,164,255,.16)';
-      ctx.fillRect(-w, h * .9, w * 3, h);
+      case 'dusk': {
+        const lg = ctx.createLinearGradient(0, 0, 0, h);
+        lg.addColorStop(0, '#F4C2A1');
+        lg.addColorStop(0.55, '#F2D5DF');
+        lg.addColorStop(1, '#FFF3E4');
+        ctx.fillStyle = lg;
+        ctx.fillRect(0, 0, w, h);
+        const rg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.72);
+        rg.addColorStop(0, 'rgba(255,250,240,0)');
+        rg.addColorStop(1, 'rgba(255,250,240,0.85)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+        for (let i = 0; i < 14; i++) {
+          ctx.beginPath();
+          ctx.arc(rnd() * w, rnd() * h * 0.6, 1.5 + rnd() * 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'focus': {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, w, h);
+        const cx = g.faceX, cy = g.faceY;
+        const R = Math.hypot(w, h);
+        const inner = Math.min(w, h) * 0.36;
+        ctx.fillStyle = '#3A2A20';
+        const n = 110;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + rnd() * 0.04;
+          const spread = 0.006 + rnd() * 0.012;
+          const r0 = inner * (0.85 + rnd() * 0.55);
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+          ctx.lineTo(cx + Math.cos(a - spread) * R, cy + Math.sin(a - spread) * R);
+          ctx.lineTo(cx + Math.cos(a + spread) * R, cy + Math.sin(a + spread) * R);
+          ctx.closePath();
+          ctx.fill();
+        }
+        break;
+      }
+      case 'gloom': {
+        const lg = ctx.createLinearGradient(0, 0, 0, h);
+        lg.addColorStop(0, '#E3E8EF');
+        lg.addColorStop(1, '#F6F7FA');
+        ctx.fillStyle = lg;
+        ctx.fillRect(0, 0, w, h);
+        const sg = ctx.createLinearGradient(0, 0, 0, h * 0.8);
+        sg.addColorStop(0, 'rgba(70, 82, 102, 0.75)');
+        sg.addColorStop(1, 'rgba(70, 82, 102, 0)');
+        ctx.strokeStyle = sg;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        for (let x = 2; x < w; x += 4.5 + rnd() * 2.5) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h * (0.3 + rnd() * 0.5));
+        }
+        ctx.stroke();
+        break;
+      }
+      default:
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, w, h);
     }
   }
-}
 
-/* =========================================================
-   キャラクター（2頭身の丸顔ミニキャラ）
-   ローカル座標：頭の中心が原点・頭の半径 50
-   ========================================================= */
-const POSES = {   // 手の位置 [左手, 右手]
-  normal:   [[-43, 92], [43, 92]],
-  joy:      [[-50, 30], [50, 30]],
-  surprise: [[-52, 66], [52, 66]],
-  gaan:     [[-33, 102], [33, 102]],
-  anger:    [[-38, 86], [38, 86]],
-  doya:     [[-44, 90], [16, 72]],
-  zuko:     [[-54, 38], [52, 100]],
-};
-
-function drawBody(ctx, role, col, emo, lw) {
-  const pants = role === 'student' ? '#2b3150' : role === 'okan' ? '#7a5c4a' : '#3a3e4c';
-  const sleeve = role === 'clerk' ? '#ffffff' : col.cloth;
-  ctx.lineWidth = lw;
-  // 足と靴
-  [-1, 1].forEach(sx => {
-    ctx.beginPath(); rr(ctx, sx * 11 - 9, 102, 18, 42, 6); fillStroke(ctx, pants);
-    ctx.beginPath(); ctx.ellipse(sx * 14, 147, 15, 8, 0, 0, TAU); fillStroke(ctx, '#3b2f2f');
-  });
-  // 胴
-  ctx.beginPath(); rr(ctx, -30, 36, 60, 78, 18); fillStroke(ctx, sleeve === '#ffffff' ? '#ffffff' : col.cloth);
-
-  if (role === 'office' || role === 'boss') {
-    const tie = role === 'boss' ? '#233a6e' : '#d8404f';
-    ctx.beginPath(); ctx.moveTo(-11, 37); ctx.lineTo(11, 37); ctx.lineTo(0, 74); ctx.closePath(); fillStroke(ctx, '#fff');
-    ctx.beginPath(); rr(ctx, -5, 42, 10, 9, 2); fillStroke(ctx, tie);
-    ctx.beginPath(); ctx.moveTo(-4.5, 51); ctx.lineTo(4.5, 51); ctx.lineTo(7, 88); ctx.lineTo(0, 98); ctx.lineTo(-7, 88); ctx.closePath(); fillStroke(ctx, tie);
-    ctx.beginPath(); ctx.moveTo(-11, 37); ctx.lineTo(-17, 70); ctx.moveTo(11, 37); ctx.lineTo(17, 70); ctx.stroke();
-    if (role === 'boss') { ctx.beginPath(); rr(ctx, -23, 70, 10, 5, 1); fillStroke(ctx, '#fff'); }
-  } else if (role === 'student') {
-    ctx.beginPath(); ctx.moveTo(-13, 37); ctx.lineTo(13, 37); ctx.lineTo(0, 62); ctx.closePath(); fillStroke(ctx, '#fff');
-    ctx.beginPath(); ctx.moveTo(0, 50); ctx.lineTo(-15, 43); ctx.lineTo(-15, 59); ctx.closePath(); fillStroke(ctx, '#e2384a');
-    ctx.beginPath(); ctx.moveTo(0, 50); ctx.lineTo(15, 43); ctx.lineTo(15, 59); ctx.closePath(); fillStroke(ctx, '#e2384a');
-    ctx.beginPath(); ctx.arc(0, 50, 4.5, 0, TAU); fillStroke(ctx, '#c42337');
-    ctx.fillStyle = '#ffc2de';
-    [78, 96].forEach(y => { ctx.beginPath(); ctx.arc(0, y, 3, 0, TAU); ctx.fill(); });
-  } else if (role === 'clerk' || role === 'okan') {
-    const apron = role === 'clerk' ? col.cloth : '#fff3df';
-    ctx.beginPath(); ctx.moveTo(-24, 48); ctx.lineTo(24, 48); ctx.lineTo(30, 114); ctx.lineTo(-30, 114); ctx.closePath(); fillStroke(ctx, apron);
-    ctx.beginPath(); ctx.moveTo(-24, 48); ctx.lineTo(-13, 37); ctx.moveTo(24, 48); ctx.lineTo(13, 37); ctx.stroke();
-    if (role === 'clerk') {
-      ctx.beginPath(); rr(ctx, -13, 82, 26, 18, 3); ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fill(); ctx.stroke();
-    } else {
-      ctx.fillStyle = '#f08aa6';
-      [[-14, 62], [8, 58], [-4, 80], [16, 84], [-18, 100], [2, 102], [20, 104], [-20, 78]].forEach(([x, y]) => {
-        ctx.beginPath(); ctx.arc(x, y, 3, 0, TAU); ctx.fill();
-      });
-    }
+  function layoutNarration(ctx, text, w, fs, grid) {
+    const nfs = Math.round(fs * 0.72);
+    ctx.font = `700 ${nfs}px ${FONT}`;
+    const lines = wrapBalanced(ctx, text, w * (grid ? 0.8 : 0.6));
+    const tw = Math.max(...lines.map((l) => ctx.measureText(l).width));
+    const lh = nfs * 1.45;
+    const padX = nfs * 0.85, padY = nfs * 0.6;
+    return { lines, nfs, lh, padX, padY, w: tw + padX * 2, h: lines.length * lh + padY * 2 - (lh - nfs) };
   }
-  // 腕
-  const pose = POSES[emo] || POSES.normal;
-  [-1, 1].forEach((sx, i) => {
-    const [hx, hy] = pose[i];
-    ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(sx * 27, 52); ctx.lineTo(hx, hy);
-    ctx.strokeStyle = CH; ctx.lineWidth = 15 + lw * 2; ctx.stroke();
-    ctx.strokeStyle = sleeve; ctx.lineWidth = 15; ctx.stroke();
-    ctx.strokeStyle = CH; ctx.lineWidth = lw;
-    ctx.beginPath(); ctx.arc(hx, hy, 8.5, 0, TAU); fillStroke(ctx, SKIN);
-  });
-}
 
-function hairShort(ctx, color, high) {
-  ctx.beginPath();
-  ctx.arc(0, 0, 53, Math.PI, TAU);
-  ctx.lineTo(49, -6);
-  ctx.quadraticCurveTo(46, -24 - high, 27, -26 - high);
-  ctx.quadraticCurveTo(24, -11 - high, 8, -18 - high);
-  ctx.quadraticCurveTo(-2, -32 - high, -19, -24 - high);
-  ctx.quadraticCurveTo(-28, -12 - high, -34, -22 - high);
-  ctx.quadraticCurveTo(-44, -20 - high, -49, -6);
-  ctx.closePath();
-  fillStroke(ctx, color);
-  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = ctx.lineWidth * 1.6;
-  ctx.beginPath(); ctx.arc(0, 0, 41, Math.PI * 1.18, Math.PI * 1.45); ctx.stroke(); ctx.restore();
-}
-function bow(ctx, x, y, c) {
-  [-1, 1].forEach(sx => { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + sx * 17, y - 11); ctx.lineTo(x + sx * 17, y + 11); ctx.closePath(); fillStroke(ctx, c); });
-  ctx.beginPath(); ctx.arc(x, y, 5, 0, TAU); fillStroke(ctx, shade(c, -30));
-}
-
-function drawBackHair(ctx, role, col) {
-  if (role === 'student') {
-    [-1, 1].forEach(sx => {
-      ctx.beginPath();
-      ctx.moveTo(sx * 48, -14);
-      ctx.quadraticCurveTo(sx * 70, 18, sx * 58, 46);
-      ctx.quadraticCurveTo(sx * 48, 52, sx * 38, 38);
-      ctx.lineTo(sx * 36, 0);
-      ctx.closePath();
-      fillStroke(ctx, col.hair);
-    });
-  } else if (role === 'okan') {
-    const pts = [];
-    for (let a = 172; a <= 368; a += 16) pts.push([Math.cos(a * Math.PI / 180) * 45, Math.sin(a * Math.PI / 180) * 43 + 4]);
-    ctx.fillStyle = CH;
-    pts.forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 16 + ctx.lineWidth * .6, 0, TAU); ctx.fill(); });
-    ctx.fillStyle = col.hair;
-    pts.forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 16, 0, TAU); ctx.fill(); });
-    ctx.strokeStyle = shade(col.hair, -45); ctx.lineWidth = 2;
-    pts.forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 8, .3, 4.2); ctx.stroke(); });
-    ctx.strokeStyle = CH;
-  }
-}
-
-function drawFace(ctx, emo, lw) {
-  ctx.strokeStyle = CH; ctx.fillStyle = CH; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const blush = a => {
-    ctx.fillStyle = `rgba(255,120,160,${a})`;
-    [-1, 1].forEach(s => { ctx.beginPath(); ctx.ellipse(s * 31, 19, 10.5, 6.5, 0, 0, TAU); ctx.fill(); });
-    ctx.fillStyle = CH;
-  };
-  const dotEye = (x, y, rx, ry) => {
-    rx *= 1.3; ry *= 1.3;
-    ctx.fillStyle = CH; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#7a5a8c'; ctx.beginPath(); ctx.ellipse(x, y + ry * .35, rx * .8, ry * .5, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x - rx * .32, y - ry * .38, rx * .42, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.arc(x + rx * .38, y + ry * .42, rx * .2, 0, TAU); ctx.fill();
-    ctx.fillStyle = CH;
-  };
-  const line = (...p) => {
-    ctx.beginPath(); ctx.moveTo(p[0], p[1]);
-    for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
+  function drawNarration(ctx, b, fs) {
+    ctx.fillStyle = '#FFFDF7';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-2, -2);
+    ctx.lineTo(b.w, -2);
+    ctx.lineTo(b.w, b.h - 6);
+    ctx.quadraticCurveTo(b.w, b.h, b.w - 6, b.h);
+    ctx.lineTo(-2, b.h);
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
-  };
-  const curve = (x0, y0, cx, cy, x1, y1) => { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1); ctx.stroke(); };
-  ctx.lineWidth = lw;
+    ctx.fillStyle = INK;
+    ctx.font = `700 ${b.nfs}px ${FONT}`;
+    ctx.textAlign = 'left';
+    b.lines.forEach((l, i) => ctx.fillText(l, b.padX, b.padY + b.nfs / 2 + i * b.lh));
+  }
 
-  switch (emo) {
-    case 'joy':
-      blush(.6);
-      ctx.lineWidth = lw * 1.25;
-      curve(-28, 7, -19, -7, -10, 7); curve(10, 7, 19, -7, 28, 7);
-      ctx.lineWidth = lw;
-      ctx.beginPath(); ctx.arc(0, 15, 15, 0, Math.PI); ctx.closePath(); fillStroke(ctx, '#7c1f2d');
-      ctx.fillStyle = '#ff8c9b'; ctx.beginPath(); ctx.ellipse(0, 27, 8, 4.5, 0, 0, TAU); ctx.fill();
-      break;
-    case 'surprise':
-      ctx.lineWidth = lw;
-      curve(-31, -26, -21, -35, -10, -28); curve(10, -28, 21, -35, 31, -26);
-      [-1, 1].forEach(s => {
-        ctx.beginPath(); ctx.arc(s * 19, 2, 11.5, 0, TAU); fillStroke(ctx, '#fff');
-        ctx.fillStyle = CH; ctx.beginPath(); ctx.arc(s * 19, 2, 3.4, 0, TAU); ctx.fill();
-      });
-      ctx.beginPath(); ctx.ellipse(0, 29, 6.5, 9, 0, 0, TAU); fillStroke(ctx, '#5c1a24');
-      sweat(ctx, 41, -22, 7, lw);
-      break;
-    case 'gaan': {
-      ctx.save();
-      ctx.beginPath(); ctx.arc(0, 0, 49, 0, TAU); ctx.clip();
-      ctx.fillStyle = 'rgba(105,150,235,.42)'; ctx.fillRect(-55, -55, 110, 110);
-      ctx.strokeStyle = CH; ctx.lineWidth = lw * .9;
-      for (let x = -38; x <= 38; x += 11) { ctx.beginPath(); ctx.moveTo(x, -55); ctx.lineTo(x, -22 + ((x * 7) % 13)); ctx.stroke(); }
-      ctx.restore();
-      ctx.lineWidth = lw;
-      line(-31, -12, -12, -19); line(31, -12, 12, -19);
-      [-1, 1].forEach(s => {
-        ctx.beginPath(); ctx.ellipse(s * 19, 5, 8.5, 7.5, 0, 0, TAU); fillStroke(ctx, '#fff');
-        ctx.fillStyle = CH; ctx.beginPath(); ctx.arc(s * 19, 8, 3, 0, TAU); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(s * 19 - 9, -1); ctx.lineTo(s * 19 + 9, -1); ctx.stroke();
-      });
+  function drawBubble(ctx, b, g, fs) {
+    const r = Math.min(b.h / 2, fs * 1.5);
+    const bcx = b.x + b.w / 2, bcy = b.y + b.h / 2;
+    // しっぽの向き（顔のほう）
+    let dx = g.faceX - bcx, dy = g.faceY - bcy;
+    const len = Math.hypot(dx, dy) || 1;
+    dx /= len; dy /= len;
+    const t = Math.min(Math.abs(dx) > 1e-3 ? (b.w / 2 - r * 0.3) / Math.abs(dx) : 1e9, Math.abs(dy) > 1e-3 ? (b.h / 2) / Math.abs(dy) : 1e9);
+    const ex = bcx + dx * t, ey = bcy + dy * t;
+    const tailLen = Math.min(fs * 1.5, Math.max(0, len - t - fs * 2.2));
+    const showTail = tailLen > fs * 0.4;
+    const tipX = ex + dx * tailLen, tipY = ey + dy * tailLen;
+    const px = -dy, py = dx;
+    const baseW = fs * 0.5, inset = fs * 0.5;
+    const b1x = ex - dx * inset + px * baseW, b1y = ey - dy * inset + py * baseW;
+    const b2x = ex - dx * inset - px * baseW, b2y = ey - dy * inset - py * baseW;
+
+    ctx.lineJoin = 'round';
+    roundRectPath(ctx, b.x, b.y, b.w, b.h, r);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    if (showTail) {
       ctx.beginPath();
-      ctx.moveTo(-15, 32); ctx.quadraticCurveTo(-10, 24, -5, 31);
-      ctx.quadraticCurveTo(0, 38, 5, 31); ctx.quadraticCurveTo(10, 24, 15, 32); ctx.stroke();
-      sweat(ctx, -41, -14, 8, lw);
-      break;
+      ctx.moveTo(b1x, b1y);
+      ctx.quadraticCurveTo((b1x + tipX) / 2 + px * 2, (b1y + tipY) / 2 + py * 2, tipX, tipY);
+      ctx.quadraticCurveTo((b2x + tipX) / 2, (b2y + tipY) / 2, b2x, b2y);
+      ctx.closePath();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(b1x + dx * inset * 0.95, b1y + dy * inset * 0.95);
+      ctx.quadraticCurveTo((b1x + tipX) / 2 + px * 2, (b1y + tipY) / 2 + py * 2, tipX, tipY);
+      ctx.quadraticCurveTo((b2x + tipX) / 2, (b2y + tipY) / 2, b2x + dx * inset * 0.95, b2y + dy * inset * 0.95);
+      ctx.stroke();
     }
-    case 'anger':
-      ctx.save();
-      ctx.beginPath(); ctx.arc(0, 0, 49, 0, TAU); ctx.clip();
-      ctx.fillStyle = 'rgba(255,70,50,.28)'; ctx.fillRect(-55, -55, 110, 110);
-      ctx.restore();
-      ctx.lineWidth = lw * 1.9;
-      line(-33, -22, -9, -9); line(33, -22, 9, -9);
-      ctx.lineWidth = lw;
-      dotEye(-19, 5, 5, 6.5); dotEye(19, 5, 5, 6.5);
-      ctx.lineWidth = lw * 1.2;
-      line(-26, -1, -11, 2); line(26, -1, 11, 2);
-      ctx.lineWidth = lw;
-      ctx.beginPath(); ctx.moveTo(-15, 34); ctx.quadraticCurveTo(0, 18, 15, 34); ctx.closePath(); fillStroke(ctx, '#5c1a24');
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.rect(-8, 25.5, 16, 3.8); ctx.fill();
-      angerMark(ctx, 28, -50, 17);
-      break;
-    case 'doya':
-      blush(.55);
-      ctx.lineWidth = lw;
-      curve(-30, -14, -20, -18, -10, -14); curve(10, -22, 20, -29, 30, -21);
-      [-1, 1].forEach(s => {
-        ctx.fillStyle = CH; ctx.beginPath(); ctx.ellipse(s * 19, 4, 7, 6.5, 0, 0, Math.PI); ctx.fill();
-        line(s * 27, 4, s * 11, 4);
-      });
-      ctx.lineWidth = lw * 1.1;
-      curve(-12, 23, 2, 34, 15, 19);
-      line(15, 19, 18, 16);
-      break;
-    case 'zuko':
-      ctx.lineWidth = lw;
-      curve(-31, -20, -21, -28, -11, -21); curve(11, -21, 21, -28, 31, -20);
-      ctx.lineWidth = lw * 1.4;
-      line(-29, -3, -12, 5, -29, 13); line(29, -3, 12, 5, 29, 13);
-      ctx.lineWidth = lw;
-      ctx.beginPath(); ctx.ellipse(0, 31, 13, 11, 0, 0, TAU); fillStroke(ctx, '#5c1a24');
-      ctx.fillStyle = '#ff8c9b'; ctx.beginPath(); ctx.ellipse(0, 37, 8, 4.5, 0, 0, TAU); ctx.fill();
-      sweat(ctx, -44, -20, 7, lw); sweat(ctx, 45, -6, 6, lw);
-      break;
-    default:   // normal
-      blush(.6);
-      dotEye(-19, 4, 5.3, 7); dotEye(19, 4, 5.3, 7);
-      ctx.lineWidth = lw;
-      curve(-28, -15, -19, -20, -11, -16); curve(11, -16, 19, -20, 28, -15);
-      curve(-6, 25, 0, 31, 6, 25);
+    ctx.fillStyle = '#3A2A20';
+    ctx.font = `700 ${fs}px ${FONT}`;
+    ctx.textAlign = 'center';
+    const padY = fs * 0.75;
+    b.lines.forEach((l, i) => ctx.fillText(l, bcx, b.y + padY + fs / 2 + i * b.lh));
   }
-}
 
-function drawFrontHairAndProps(ctx, role, col, emo, lw) {
-  ctx.strokeStyle = CH; ctx.lineWidth = lw; ctx.lineJoin = 'round';
-  const hairDark = shade(col.hair, -40);
-  switch (role) {
-    case 'normal':
-      hairShort(ctx, col.hair, 0);
-      bow(ctx, -34, -36, '#ff7fb2');
-      break;
-    case 'office':
-      hairShort(ctx, col.hair, 0);
-      break;
-    case 'boss':
-      hairShort(ctx, col.hair, 9);
-      ctx.fillStyle = 'rgba(235,235,242,.85)';
-      [-1, 1].forEach(s => { ctx.beginPath(); ctx.ellipse(s * 45, -8, 6, 11, s * -.3, 0, TAU); ctx.fill(); });
-      // 眼鏡
-      ctx.lineWidth = lw * .95;
-      [-1, 1].forEach(s => {
-        ctx.beginPath(); ctx.arc(s * 20, 4, 14, 0, TAU);
-        ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fill(); ctx.stroke();
-      });
-      ctx.beginPath(); ctx.moveTo(-6, 3); ctx.quadraticCurveTo(0, -1, 6, 3); ctx.stroke();
-      // ヒゲ
-      ctx.lineWidth = lw;
-      ctx.beginPath(); ctx.moveTo(0, 13); ctx.quadraticCurveTo(-10, 9, -22, 17); ctx.quadraticCurveTo(-12, 23, 0, 18);
-      ctx.quadraticCurveTo(12, 23, 22, 17); ctx.quadraticCurveTo(10, 9, 0, 13); ctx.closePath();
-      fillStroke(ctx, '#4a4a52');
-      break;
-    case 'clerk': {
-      ctx.fillStyle = col.hair;
-      [-1, 1].forEach(s => { ctx.beginPath(); ctx.ellipse(s * 47, -2, 8, 13, 0, 0, TAU); fillStroke(ctx, col.hair); });
-      ctx.beginPath(); ctx.ellipse(0, -26, 53, 40, 0, Math.PI, TAU); ctx.closePath(); fillStroke(ctx, col.cloth);
-      ctx.beginPath(); ctx.moveTo(0, -66); ctx.lineTo(0, -28); ctx.stroke();
-      ctx.beginPath(); ctx.ellipse(0, -26, 58, 8.5, 0, 0, TAU); fillStroke(ctx, shade(col.cloth, -34));
-      ctx.beginPath(); ctx.arc(0, -66, 4.5, 0, TAU); fillStroke(ctx, shade(col.cloth, -34));
-      break;
+  function stampColor(s) {
+    if (/ハッ|ドキ|！|!/.test(s)) return '#D9573F';
+    if (/ぽかぽか|ほっこり|きら|じーん|♪/.test(s)) return '#E08A2E';
+    return '#5A3B2B';
+  }
+
+  function drawStamp(ctx, text, w, h, fs, bubble, narrBox, g, idx, margin) {
+    const sfs = Math.round(fs * (text.length > 5 ? 1.5 : 1.85));
+    ctx.font = `900 ${sfs}px ${FONT}`;
+    const tw = ctx.measureText(text).width;
+    // 吹き出しの下、同じ側に置く。入らなければキャラの反対側の下へ
+    let sx, sy;
+    const sideRight = bubble ? bubble.side === 'right' : g.cx < w / 2;
+    if (bubble && bubble.y + bubble.h + sfs * 1.6 < h - margin) {
+      // しっぽと反対側に寄せる
+      const awayRight = g.faceX < bubble.x + bubble.w / 2;
+      sx = awayRight ? bubble.x + bubble.w - tw / 2 : bubble.x + tw / 2;
+      sx = Math.max(margin + tw / 2 + 6, Math.min(w - margin - tw / 2 - 6, sx));
+      sy = bubble.y + bubble.h + sfs * 0.95;
+    } else {
+      sx = sideRight ? w - margin - tw / 2 - 6 : margin + tw / 2 + 6;
+      sy = h - margin - sfs * 0.6;
+      if (bubble && sy - sfs / 2 < bubble.y + bubble.h) {
+        sx = sideRight ? margin + tw / 2 + 6 : w - margin - tw / 2 - 6;
+        sy = Math.max((narrBox ? narrBox.h : 0) + sfs, sfs * 1.2);
+      }
     }
-    case 'okan': {
-      const pts = [-32, -16, 0, 16, 32].map(x => [x, -37 + Math.abs(x) * .18]);
-      ctx.fillStyle = CH;
-      pts.forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 11 + lw * .5, 0, TAU); ctx.fill(); });
-      ctx.fillStyle = col.hair;
-      pts.forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 11, 0, TAU); ctx.fill(); });
-      ctx.strokeStyle = shade(col.hair, -45); ctx.lineWidth = 1.8;
-      pts.forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 5, .4, 4.3); ctx.stroke(); });
-      ctx.strokeStyle = CH;
-      break;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(idx % 2 ? 0.1 : -0.1);
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = sfs * 0.32;
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.strokeText(text, 0, 0);
+    ctx.fillStyle = stampColor(text);
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  }
+
+  function drawCredit(ctx, m) {
+    const c = state.credit;
+    const x = m.pad, w = m.W - m.pad * 2;
+    const y = m.creditY + 18;
+    const h = m.creditH - 22;
+    ctx.save();
+    ctx.setLineDash([4, 5]);
+    ctx.strokeStyle = 'rgba(74,55,40,0.35)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const fsz = m.grid ? 18 : 16;
+    const provider = (c.provider || '').trim(), memo = (c.memo || '').trim(), sns = (c.sns || '').trim();
+    ctx.fillStyle = '#8A7466';
+    ctx.font = `700 ${fsz}px ${FONT}`;
+    const row1 = y + h * 0.38, row2 = y + h * 0.78;
+    const firstRow = provider || memo;
+    const secondRow = provider ? memo : '';
+    ctx.textAlign = 'left';
+    if (firstRow) ctx.fillText(fitText(ctx, firstRow, w * (sns ? 0.68 : 1)), x + 2, secondRow ? row1 : (row1 + row2) / 2);
+    if (secondRow) {
+      ctx.font = `500 ${fsz - 1}px ${FONT}`;
+      ctx.fillText(fitText(ctx, secondRow, w * 0.7), x + 2, row2);
     }
-    case 'student':
-      hairShort(ctx, col.hair, -2);
-      bow(ctx, 34, -36, '#ff7fb2');
-      break;
-  }
-}
-
-function drawChar(ctx, cfg, emo, g, flip, rot) {
-  const col = COLORS[cfg.color] || COLORS[0];
-  const lw = 3.4 / Math.pow(g.s, .55);
-  ctx.save();
-  ctx.translate(g.cx, g.hy);
-  if (flip) ctx.scale(-1, 1);
-  ctx.scale(g.s, g.s);
-  if (rot) ctx.rotate(rot);
-  ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = CH;
-
-  drawBody(ctx, cfg.role, col, emo, lw);
-  drawBackHair(ctx, cfg.role, col);
-  // 耳
-  ctx.lineWidth = lw; ctx.strokeStyle = CH;
-  [-1, 1].forEach(s => { ctx.beginPath(); ctx.arc(s * 49, 6, 8, 0, TAU); fillStroke(ctx, SKIN); });
-  // 頭
-  ctx.beginPath(); ctx.arc(0, 0, 50, 0, TAU); fillStroke(ctx, SKIN);
-  drawFace(ctx, emo, lw);
-  drawFrontHairAndProps(ctx, cfg.role, col, emo, lw);
-  ctx.restore();
-}
-
-/* 構図 → 頭の位置・拡大率 */
-function charGeom(side, cast, camera, w, h) {
-  const two = cast === 'AB';
-  const cx = two ? (side === 'A' ? .27 : .73) * w : (side === 'A' ? .38 : .62) * w;
-  let s, hy;
-  if (camera === 'close') { s = .0078 * h; hy = .64 * h; }
-  else if (camera === 'bust') { s = .0052 * h; hy = .60 * h; }
-  else { s = .0028 * h; hy = .96 * h - 150 * s; }
-  s = Math.min(s, (two ? .0046 : .0058) * w);
-  return { cx, hy, s, r: 50 * s, top: hy - 50 * s };
-}
-
-/* 前面エフェクト（！・…・キラキラ） */
-function drawFrontEffects(ctx, emo, g, side, w, h) {
-  const dir = side === 'A' ? -1 : 1;
-  const ex = g.cx + dir * g.r * .95, ey = g.top + g.r * .35;
-  if (emo === 'surprise') {
-    const k = Math.max(14, g.r * .5);
-    exclaim(ctx, ex, ey, k, dir * .25);
-    exclaim(ctx, ex + dir * k * .9, ey + k * .55, k * .72, dir * .5);
-  } else if (emo === 'gaan') {
-    const k = Math.max(5, g.r * .11);
-    ctx.fillStyle = '#dfe6ff';
-    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(ex + i * k * 3.2 - k * 3.2, ey, k, 0, TAU); ctx.fill(); }
-  } else if (emo === 'doya' || emo === 'joy') {
-    const k = Math.max(9, g.r * .26);
-    star4(ctx, ex, ey, k, '#ffb84d');
-    star4(ctx, ex + dir * k * 1.6, ey + k * 1.5, k * .6, '#fff');
-    star4(ctx, g.cx - dir * g.r * 1.0, g.top + g.r * .6, k * .55, '#ffb84d');
-  }
-}
-
-/* =========================================================
-   描き文字・吹き出し
-   ========================================================= */
-function drawSfx(ctx, text, x, y, size, rot, maxW) {
-  ctx.save();
-  ctx.translate(x, y); ctx.rotate(rot);
-  let fs = size;
-  ctx.font = `900 ${fs}px ${FONT}`;
-  const tw = ctx.measureText(text).width;
-  if (tw > maxW) { fs = fs * maxW / tw; ctx.font = `900 ${fs}px ${FONT}`; }
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  ctx.strokeStyle = INK; ctx.lineWidth = fs * .3;
-  ctx.strokeText(text, 0, 0);
-  ctx.fillStyle = '#b9a4ff'; ctx.fillText(text, fs * .05, fs * .06);
-  ctx.fillStyle = '#ffd6ea'; ctx.fillText(text, 0, 0);
-  ctx.restore();
-}
-
-const NOHEAD = '、。，．！？!?…ー）」』・,.)';
-function wrapText(ctx, text, maxW) {
-  const out = [];
-  String(text).split('\n').forEach(par => {
-    let cur = '';
-    for (const ch of par) {
-      if (cur && ctx.measureText(cur + ch).width > maxW && !NOHEAD.includes(ch)) { out.push(cur); cur = ch; }
-      else cur += ch;
+    if (sns) {
+      ctx.font = `700 ${fsz}px ${FONT}`;
+      ctx.textAlign = 'right';
+      ctx.fillText(fitText(ctx, sns, w * 0.3), x + w - 2, secondRow ? row1 : (row1 + row2) / 2);
     }
-    out.push(cur);
-  });
-  return out;
-}
-
-function layoutBubble(ctx, text, fs0, maxBubbleW, maxH) {
-  let fs = fs0, b;
-  for (; fs >= 12; fs--) {
-    ctx.font = `800 ${fs}px ${FONT}`;
-    const lines = wrapText(ctx, text, Math.max(fs * 3, (maxBubbleW - fs * 1.4) / 1.3));
-    const tw = Math.max(...lines.map(l => ctx.measureText(l).width));
-    const lh = fs * 1.3, th = lines.length * lh, k = lines.length > 1 ? 1.32 : 1.18;
-    b = { lines, fs, lh, rx: tw / 2 * k + fs * .7, ry: th / 2 * k + fs * .55 };
-    if (b.ry * 2 <= maxH) break;
-  }
-  return b;
-}
-
-function drawBubble(ctx, b, cx, cy, tx, ty, lw) {
-  ctx.lineWidth = lw; ctx.strokeStyle = INK; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.ellipse(cx, cy, b.rx, b.ry, 0, 0, TAU);
-  ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
-
-  // しっぽ
-  if (ty < cy + b.ry + 10) ty = cy + b.ry + 12;
-  const t = Math.atan2((ty - cy) / b.ry, (tx - cx) / b.rx);
-  const pt = (a, k) => [cx + Math.cos(a) * b.rx * k, cy + Math.sin(a) * b.ry * k];
-  const [x1, y1] = pt(t - .24, 1), [x2, y2] = pt(t + .24, 1);
-  const [i1x, i1y] = pt(t - .24, .85), [i2x, i2y] = pt(t + .24, .85);
-  const [bx, by] = pt(t, 1);
-  let dx = tx - bx, dy = ty - by; const d = Math.hypot(dx, dy) || 1;
-  const len = Math.min(d, Math.max(14, b.fs * 1.5));
-  const px = bx + dx / d * len, py = by + dy / d * len;
-  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(px, py); ctx.lineTo(x2, y2); ctx.lineTo(i2x, i2y); ctx.lineTo(i1x, i1y); ctx.closePath();
-  ctx.fillStyle = '#fff'; ctx.fill();
-  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(px, py); ctx.lineTo(x2, y2); ctx.stroke();
-
-  ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = `800 ${b.fs}px ${FONT}`;
-  const top = cy - (b.lines.length * b.lh) / 2 + b.lh / 2;
-  b.lines.forEach((l, i) => ctx.fillText(l, cx, top + i * b.lh));
-}
-
-/* =========================================================
-   1コマの描画
-   ========================================================= */
-function drawPanel(ctx, st, i, r, L) {
-  const p = st.panels[i];
-  const { w, h } = r;
-  ctx.save();
-  ctx.translate(r.x, r.y);
-  ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
-
-  const emoA = p.emotion, emoB = p.emotionB || p.emotion;
-  const who = p.cast === 'AB' ? ['A', 'B'] : [p.cast];
-  const geo = {};
-  who.forEach(k => { geo[k] = charGeom(k, p.cast, p.camera, w, h); });
-
-  // --- シーン（ズコーッは少し傾ける） ---
-  ctx.save();
-  if (p.emotion === 'zuko') {
-    ctx.translate(w / 2, h / 2); ctx.rotate(-.075); ctx.scale(1.18, 1.18); ctx.translate(-w / 2, -h / 2);
-  }
-  drawBackground(ctx, p.emotion, w, h, i + 1);
-  who.forEach(k => {
-    const e = k === 'A' ? emoA : emoB;
-    drawChar(ctx, st.chars[k], e, geo[k], k === 'B', e === 'zuko' ? -.32 : 0);
-  });
-  who.forEach(k => drawFrontEffects(ctx, k === 'A' ? emoA : emoB, geo[k], k, w, h));
-  ctx.restore();
-
-  // --- 描き文字 ---
-  let sfx = p.sfx;
-  if (!sfx && p.emotion === 'doya') sfx = 'ドヤッ';
-  if (sfx) {
-    const x = p.cast === 'AB' ? w * .5 : p.cast === 'A' ? w * .78 : w * .22;
-    const y = p.cast === 'AB' ? h * .64 : h * .6;
-    drawSfx(ctx, sfx, x, y, h * .17, p.cast === 'B' ? .12 : -.12, w * .42);
+    ctx.restore();
   }
 
-  // --- ナレーション ---
-  const fsN = L.fs - 5;
-  const lab = st.labels;
-  let y0 = 10;
-  if (p.narr.trim()) {
-    ctx.font = `700 ${fsN}px ${FONT}`;
-    const ox = lab ? 40 : 10;
-    const lines = wrapText(ctx, p.narr, w - ox - 20 - fsN);
-    const nw = Math.max(...lines.map(l => ctx.measureText(l).width)) + fsN * 1.1;
-    const lh = fsN * 1.3, nh = lines.length * lh + fsN * .6;
-    ctx.beginPath(); ctx.rect(ox, 10, nw, nh);
-    ctx.fillStyle = '#fffdf0'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.stroke();
-    ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    lines.forEach((l, k) => ctx.fillText(l, ox + fsN * .55, 10 + fsN * .3 + lh / 2 + k * lh));
-    y0 = 10 + nh + 8;
+  function fitText(ctx, text, maxW) {
+    if (ctx.measureText(text).width <= maxW) return text;
+    let t = text;
+    while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+    return t + '…';
   }
 
-  // --- 吹き出し ---
-  const two = p.cast === 'AB';
-  const bl = {};
-  who.forEach(k => {
-    const text = (k === 'A' ? p.lineA : p.lineB).trim();
-    if (!text) return;
-    const g = geo[k];
-    const room = p.camera === 'close' ? h * .5 : Math.max(h * .24, g.top + g.r * .4 - y0 - (two ? 18 : 4));
-    bl[k] = layoutBubble(ctx, text, L.fs, two ? w * .48 : w * .7, Math.min(h * .5, room));
-    if (bl[k].fs <= L.minFs) L.rep.small.add(i);
-  });
-  const pos = {};
-  if (bl.A && bl.B) {
-    const A = bl.A, B = bl.B;
-    pos.A = { x: A.rx + 14, y: y0 + A.ry };
-    pos.B = { x: w - B.rx - 14, y: y0 + B.ry + Math.min(22, h * .07) };
-    if (A.rx + B.rx + 30 > w) pos.B.y = y0 + A.ry * 1.9 + B.ry * .35;
-  } else {
-    who.forEach(k => {
-      if (!bl[k]) return;
-      const b = bl[k];
-      pos[k] = { x: Math.max(b.rx + 10, Math.min(w - b.rx - 10, geo[k].cx)), y: y0 + b.ry };
+  // ---------- プレビュー描画 ----------
+  let rafId = 0;
+  function requestRender() {
+    cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(renderPreview);
+  }
+
+  function renderPreview() {
+    const m = getMetrics();
+    const cssW = canvas.clientWidth || 520;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const scale = (cssW * dpr) / m.W;
+    const pw = Math.round(m.W * scale), ph = Math.round(m.H * scale);
+    if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+    const ctx = canvas.getContext('2d');
+    renderComic(ctx, scale);
+    $('#previewMeta').textContent = `${m.grid ? '2×2グリッド' : '縦4コマ'}・書き出し ${m.W * 2}×${m.H * 2}px`;
+  }
+
+  // ---------- 書き出し ----------
+  function exportPng() {
+    const m = getMetrics();
+    const scale = 2;
+    const c = document.createElement('canvas');
+    c.width = m.W * scale;
+    c.height = m.H * scale;
+    renderComic(c.getContext('2d'), scale);
+    try {
+      c.toBlob((blob) => {
+        if (!blob) { toast('書き出しに失敗しました'); return; }
+        const a = document.createElement('a');
+        const d = new Date();
+        const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+        const name = (state.title || 'story4koma').trim().replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 30);
+        a.href = URL.createObjectURL(blob);
+        a.download = `${name}_${m.grid ? 'grid' : 'tate'}_${stamp}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        toast(`PNGを書き出しました（${c.width}×${c.height}px）`);
+      }, 'image/png');
+    } catch (e) {
+      console.error(e);
+      toast('ローカルファイルとして開いていると書き出せません。公開ページかローカルサーバーで開いてください');
+    }
+  }
+
+  // ---------- 台本コピー ----------
+  function scriptText() {
+    const label = (list, id) => (list.find((o) => o.id === id) || {}).label || '';
+    const out = [];
+    out.push(`【タイトル】${(state.title || '').trim() || '（未設定）'}`);
+    out.push(`【レイアウト】${state.layout === 'grid' ? '2×2グリッド' : '縦4コマ'}`);
+    out.push(`【案内役】オカメインコ（1羽）`);
+    out.push('');
+    state.panels.forEach((pn, i) => {
+      const st = STAGES[i];
+      out.push(`■ ${i + 1}コマ目（${st.kanji}：${st.name}）`);
+      out.push(`ナレーション：${(pn.narration || '').trim() || '—'}`);
+      out.push(`セリフ：${(pn.dialogue || '').trim() ? `「${pn.dialogue.trim()}」` : '—'}`);
+      if ((pn.stamp || '').trim()) out.push(`描き文字：${pn.stamp.trim()}`);
+      out.push(`演出：${label(EXPRS, pn.expr)}／${label(POSITIONS, pn.pos)}・${label(SIZES, pn.size)}／背景：${label(BGS, pn.bg)}`);
+      out.push('');
     });
-  }
-  ['A', 'B'].forEach(k => {
-    if (!bl[k]) return;
-    const q = pos[k];
-    q.y = Math.min(q.y, h - bl[k].ry - 6);
-    drawBubble(ctx, bl[k], q.x, q.y, geo[k].cx, geo[k].top + geo[k].r * .15, 3);
-  });
-
-  // --- 起承転結ラベル ---
-  if (lab) {
-    ctx.beginPath(); ctx.rect(0, 0, 32, 32); ctx.fillStyle = INK; ctx.fill();
-    ctx.fillStyle = '#ffc2de'; ctx.font = `900 20px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(String(i + 1), 16, 17);
-  }
-  ctx.restore();
-
-  // 枠線
-  ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.lineJoin = 'miter';
-  ctx.strokeRect(r.x, r.y, w, h);
-}
-
-/* =========================================================
-   全体の合成（プレビュー・PNG書き出し共通）
-   ========================================================= */
-function renderComic(ctx, st, scale, rep) {
-  const L = layoutInfo(st.layout);
-  L.rep = rep || { small: new Set() };
-  ctx.save();
-  ctx.scale(scale, scale);
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, L.W, L.H);
-  ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeRect(2, 2, L.W - 4, L.H - 4);
-
-  // タイトル枠
-  const tx = L.pad, ty = L.pad, tw = L.W - L.pad * 2, th = L.tH - 8;
-  ctx.fillStyle = '#ffc2de'; ctx.fillRect(tx + 7, ty + 7, tw, th);
-  ctx.fillStyle = '#fff'; ctx.fillRect(tx, ty, tw, th);
-  ctx.fillStyle = '#b9a4ff'; ctx.fillRect(tx, ty, 18, th);
-  ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeRect(tx, ty, tw, th);
-  ctx.beginPath(); ctx.moveTo(tx + 18, ty); ctx.lineTo(tx + 18, ty + th); ctx.stroke();
-  const title = st.title.trim() || '無題の4コマ';
-  ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const tsize = st.layout === 'grid' ? 40 : 42;
-  ctx.font = `900 ${tsize}px ${FONT}`;
-  ctx.fillText(title, tx + 18 + (tw - 18) / 2, ty + th / 2 + 2, tw - 18 - 40);
-
-  L.rects.forEach((r, i) => drawPanel(ctx, st, i, r, L));
-
-  ctx.fillStyle = '#8a8d96'; ctx.font = `700 13px ${FONT}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-  ctx.fillText('4コマスタジオ ｜ 100日チャレンジ Day 11', L.W - L.pad, L.H - L.foot / 2 - 2);
-  ctx.restore();
-}
-
-/* =========================================================
-   UI
-   ========================================================= */
-const $ = s => document.querySelector(s);
-const $$ = s => Array.from(document.querySelectorAll(s));
-const cv = $('#cv');
-const cctx = cv.getContext('2d');
-
-let rafId = 0;
-let lastRep = { small: new Set() };
-let lastChecks = [];
-function redraw() {
-  if (rafId) return;
-  rafId = requestAnimationFrame(() => {
-    rafId = 0;
-    const L = layoutInfo(state.layout);
-    const sc = Math.min(2, Math.max(1.25, window.devicePixelRatio || 1));
-    if (cv.width !== Math.round(L.W * sc) || cv.height !== Math.round(L.H * sc)) {
-      cv.width = Math.round(L.W * sc); cv.height = Math.round(L.H * sc);
+    if (hasCredit()) {
+      const c = state.credit;
+      out.push('【クレジット】');
+      [c.provider, c.memo, c.sns].map((v) => (v || '').trim()).filter(Boolean).forEach((v) => out.push(v));
     }
-    cctx.setTransform(1, 0, 0, 1, 0, 0);
-    cctx.clearRect(0, 0, cv.width, cv.height);
-    const rep = { small: new Set() };
-    renderComic(cctx, state, sc, rep);
-    lastRep = rep;
-    renderChecks();
-  });
-}
-
-/* ---- path access ---- */
-function getPath(o, path) { return path.split('.').reduce((a, k) => (a == null ? a : a[k]), o); }
-function setPath(o, path, v) {
-  const ks = path.split('.'); const last = ks.pop();
-  const t = ks.reduce((a, k) => a[k], o);
-  t[last] = v;
-}
-
-/* ---- build ---- */
-function chip(label, path, value, cls, sub) {
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = 'chip' + (cls ? ' ' + cls : '');
-  b.dataset.set = path; b.dataset.v = value;
-  b.textContent = label;
-  if (sub) { const s = document.createElement('small'); s.textContent = sub; b.appendChild(s); }
-  return b;
-}
-function field(labelText, inner, cls) {
-  const d = document.createElement('div'); d.className = 'field' + (cls ? ' ' + cls : '');
-  const l = document.createElement('span'); l.className = 'field-label'; l.textContent = labelText;
-  d.appendChild(l); d.appendChild(inner); return d;
-}
-function textInput(path, ph, max) {
-  const i = document.createElement('input');
-  i.type = 'text'; i.dataset.bind = path; i.placeholder = ph; i.maxLength = max; i.autocomplete = 'off';
-  return i;
-}
-function chipsBox(cls, items) {
-  const d = document.createElement('div'); d.className = 'chips ' + (cls || '');
-  items.forEach(c => d.appendChild(c)); return d;
-}
-
-function buildUI() {
-  // サンプル
-  const sb = $('#samples');
-  SAMPLES.forEach((s, i) => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'chip sample'; b.dataset.sample = i; b.textContent = '📝 ' + s.name;
-    sb.appendChild(b);
-  });
-
-  // キャラクター
-  const cg = $('#chars');
-  ['A', 'B'].forEach(k => {
-    const card = document.createElement('div'); card.className = 'char-card';
-    card.innerHTML = `<h3><span class="badge">${k}</span>${k === 'A' ? '左のキャラ' : '右のキャラ'}</h3>`;
-    const sel = document.createElement('select'); sel.dataset.bind = `chars.${k}.role`; sel.setAttribute('aria-label', `キャラ${k}の役柄`);
-    ROLES.forEach(r => { const o = document.createElement('option'); o.value = r.id; o.textContent = r.label; sel.appendChild(o); });
-    card.appendChild(field('役柄・小物', sel));
-    const sw = document.createElement('div'); sw.className = 'swatches';
-    COLORS.forEach((c, ci) => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'sw'; b.dataset.set = `chars.${k}.color`; b.dataset.v = ci;
-      b.title = c.name; b.setAttribute('aria-label', `テーマカラー ${c.name}`);
-      b.innerHTML = `<i style="background:${c.hair}"></i><i style="background:${c.cloth}"></i>`;
-      sw.appendChild(b);
-    });
-    card.appendChild(field('テーマカラー（髪×服）', sw));
-    cg.appendChild(card);
-  });
-
-  // 4コマ
-  const pb = $('#panels');
-  for (let i = 0; i < 4; i++) {
-    const card = document.createElement('div'); card.className = 'card panel-card'; card.dataset.panel = i;
-    card.innerHTML = `<h2 class="card-title"><span class="kitag">${KI[i]}</span>${i + 1}コマ目</h2>`;
-    const pre = `panels.${i}.`;
-    const iss = document.createElement('ul'); iss.className = 'issues'; card.appendChild(iss);
-    card.appendChild(field('ナレーション（ト書き・任意）', textInput(pre + 'narr', '例：翌朝', 40)));
-    const row = document.createElement('div'); row.className = 'row2';
-    const fa = field('Aのセリフ', textInput(pre + 'lineA', 'Aのセリフ', 60), 'bubble-field'); fa.dataset.line = 'A';
-    const fb = field('Bのセリフ', textInput(pre + 'lineB', 'Bのセリフ', 60), 'bubble-field'); fb.dataset.line = 'B';
-    row.appendChild(fa); row.appendChild(fb); card.appendChild(row);
-    card.appendChild(field('登場キャラ', chipsBox('seg', CASTS.map(c => chip(c.label, pre + 'cast', c.id)))));
-    card.appendChild(field('カメラワーク（構図）', chipsBox('seg', CAMERAS.map(c => chip(c.label, pre + 'camera', c.id, '', c.sub)))));
-    card.appendChild(field('感情（表情＋背景エフェクト）', chipsBox('emo', EMOTIONS.map(e => chip(e.icon + ' ' + e.label, pre + 'emotion', e.id)))));
-    const es = document.createElement('select'); es.dataset.bind = pre + 'emotionB'; es.setAttribute('aria-label', 'Bの表情');
-    [{ id: '', label: 'コマの感情と同じ' }, ...EMOTIONS].forEach(e => {
-      const o = document.createElement('option'); o.value = e.id; o.textContent = e.id ? `${e.icon} ${e.label}` : e.label; es.appendChild(o);
-    });
-    const fe = field('Bだけ別の表情にする', es); fe.dataset.line = 'B';
-    card.appendChild(fe);
-    card.appendChild(field('描き文字（擬音スタンプ）', chipsBox('sfx', [chip('なし', pre + 'sfx', ''), ...SFX.map(s => chip(s, pre + 'sfx', s))])));
-    pb.appendChild(card);
+    return out.join('\n').trim();
   }
-}
 
-function syncUI() {
-  $$('[data-bind]').forEach(el => {
-    const v = getPath(state, el.dataset.bind);
-    if (el.type === 'checkbox') el.checked = !!v;
-    else if (document.activeElement !== el) el.value = v;
-  });
-  $$('[data-set]').forEach(el => {
-    el.classList.toggle('active', String(getPath(state, el.dataset.set)) === el.dataset.v);
-  });
-  $$('.panel-card').forEach(card => {
-    const p = state.panels[card.dataset.panel];
-    card.querySelectorAll('[data-line]').forEach(f => f.classList.toggle('off', !p.cast.includes(f.dataset.line)));
-  });
-  const sb = $('#soundBtn');
-  sb.setAttribute('aria-pressed', String(state.sound)); sb.textContent = state.sound ? '🔊' : '🔇';
-}
-
-function changed() { syncUI(); redraw(); persist(); }
-
-
-/* =========================================================
-   商品プロモ台本ジェネレーター
-   ========================================================= */
-const clip = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
-function genPromo(b) {
-  const pr = b.product.trim();
-  const fs = [b.f1, b.f2, b.f3].map(x => x.trim()).filter(Boolean);
-  const worry = b.worry.trim() || '毎日バタバタで、手が回らない…';
-  const cta = b.cta.trim() || `詳しくは「${pr}」をチェック！`;
-  const tgt = b.target.trim();
-  const p = (narr, lineA, lineB, cast, emotion, emotionB, camera, sfx) =>
-    Object.assign(blankPanel(), { narr: clip(narr, 40), lineA: clip(lineA, 60), lineB: clip(lineB, 60), cast, emotion, emotionB, camera, sfx });
-  let panels;
-  if (b.type === 'after') {
-    panels = [
-      p('Before', worry, '', 'A', 'gaan', '', 'bust', 'ガーン'),
-      p(tgt ? `${tgt}の友人から` : '友人のすすめで', `「${pr}」…本当に変わるの？`, `だまされたと思って、使ってみて！`, 'AB', 'normal', 'doya', 'far', ''),
-      p('さっそく使ってみると…', fs[0] ? `${fs[0]}！？` : 'えっ、これは…！', '', 'A', 'surprise', '', 'bust', 'ピカーン！'),
-      p('After', fs[1] ? `${fs[1]}で、毎日がラクに！` : '毎日がラクになった！', cta, 'AB', 'joy', 'doya', 'far', 'ワイワイ'),
-    ];
-  } else {
-    const rest = fs.length >= 3 ? `${fs[1]}。しかも${fs[2]}！` : fs.length === 2 ? `${fs[1]}なんだよ` : '';
-    panels = [
-      p(tgt ? `${tgt}のお悩み` : 'こんなお悩み、ありませんか？', worry, '', 'A', 'gaan', '', 'bust', 'シーン…'),
-      p('', `えっ、「${pr}」？`, `それなら「${pr}」がおすすめだよ`, 'AB', 'surprise', 'doya', 'bust', 'えっ…'),
-      p(`${pr}のココがすごい`, fs[0] ? `${fs[0]}なんだ！` : '使ってみたい！', rest, 'AB', 'joy', 'doya', 'bust', 'ピカーン！'),
-      p('', '悩みが一気に解決！', cta, 'AB', 'joy', 'joy', 'far', 'ワイワイ'),
-    ];
+  async function copyScript() {
+    const text = scriptText();
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    toast('台本テキストをコピーしました');
   }
-  return { title: clip(`${pr}でお悩み解決！`, 30), panels };
-}
 
-$('#genBtn').addEventListener('click', () => {
-  if (!state.brief.product.trim()) {
-    toast('まず「商品・サービス名」を入力してください');
-    const i = document.querySelector('[data-bind="brief.product"]'); if (i) i.focus();
-    return;
+  // =========================================================
+  //  起動
+  // =========================================================
+  async function init() {
+    buildTemplates();
+    buildPanelEditors();
+    syncEditorFromState();
+    bindEvents();
+
+    let custom = null;
+    try { custom = JSON.parse(localStorage.getItem(CHAR_KEY) || 'null'); } catch (e) { /* noop */ }
+    if (custom && custom.dataUrl) {
+      try { await applyCustomCharacter(custom.dataUrl, custom.mode, custom.removeWhite); }
+      catch (e) { await loadDefaultCharacter(); }
+    } else {
+      await loadDefaultCharacter();
+    }
+    refreshCharacterUI();
+    requestRender();
+
+    if (document.fonts) {
+      try { await document.fonts.load(`900 30px "Zen Maru Gothic"`); await document.fonts.load(`700 20px "Zen Maru Gothic"`); } catch (e) { /* noop */ }
+      document.fonts.ready.then(requestRender);
+      document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', requestRender);
+    }
+    requestRender();
   }
-  const prev = JSON.parse(JSON.stringify(state));
-  const g = genPromo(state.brief);
-  state.title = g.title; state.panels = g.panels;
-  changed(); se('pon');
-  toast('たたき台を作りました', '元に戻す', () => { state = sanitize(prev); changed(); });
-});
 
-/* =========================================================
-   品質チェック（NGワード・体裁・入力漏れ）
-   ========================================================= */
-const NG_RULES = [
-  { cat: '最上級表現', msg: '客観的な根拠（調査名・時期）がない最上級表現は、景品表示法上の問題になるおそれがあります。',
-    words: ['最高', '最安', '最強', '最良', '最大級', '日本一', '世界一', '業界一', '業界no.1', 'no.1', 'ナンバーワン', 'ナンバー1', '№1', '唯一'] },
-  { cat: '保証・断定', msg: '効果を保証・断定する表現は避け、「〜が期待できます」などの言い方にしましょう。',
-    words: ['絶対', '必ず', '確実', '100%', '永久', '永遠に', '誰でも'] },
-  { cat: '効能効果', msg: '医薬品・化粧品・健康食品などでは、効能効果の表現が薬機法で制限されています。',
-    words: ['治る', '治す', '治癒', '効く', '効果抜群', '若返', '即効', '万能', '奇跡', '副作用なし', '痩せる', 'やせる', 'シミが消える'] },
-  { cat: '他社比較', msg: '他社との比較は、比較の根拠を明示する必要があります。',
-    words: ['他社より', '他社にはない', '他にはない', 'ライバル'] },
-];
-const normText = t => String(t).normalize('NFKC').toLowerCase().replace(/\s+/g, '');
-
-function runChecks(st, rep) {
-  const out = [];
-  const add = (lv, panel, text) => out.push({ lv, panel, text });
-  const texts = [{ where: -1, label: 'タイトル', t: st.title }, { where: -1, label: 'ヒアリング（行動を促す一言）', t: st.brief.cta }];
-  st.panels.forEach((p, i) => {
-    texts.push({ where: i, label: 'ナレーション', t: p.narr });
-    if (p.cast.includes('A')) texts.push({ where: i, label: 'Aのセリフ', t: p.lineA });
-    if (p.cast.includes('B')) texts.push({ where: i, label: 'Bのセリフ', t: p.lineB });
-  });
-  // NGワード
-  const seen = new Set();
-  texts.forEach(({ where, label, t }) => {
-    const n = normText(t);
-    if (!n) return;
-    NG_RULES.forEach(r => r.words.forEach(w => {
-      if (!n.includes(normText(w))) return;
-      const key = where + w;
-      if (seen.has(key)) return; seen.add(key);
-      add('ng', where, `${label}に「${w}」（${r.cat}）。${r.msg}`);
-    }));
-  });
-  // 体裁
-  if (!st.title.trim()) add('warn', -1, 'タイトルが未入力です（「無題の4コマ」と表示されます）。');
-  st.panels.forEach((p, i) => {
-    const has = p.narr.trim() || (p.cast.includes('A') && p.lineA.trim()) || (p.cast.includes('B') && p.lineB.trim());
-    if (!has) add('warn', i, 'セリフもナレーションも入っていません。');
-    if (!p.cast.includes('A') && p.lineA.trim()) add('warn', i, 'Aは登場しないので、Aのセリフは表示されません。');
-    if (!p.cast.includes('B') && p.lineB.trim()) add('warn', i, 'Bは登場しないので、Bのセリフは表示されません。');
-    if (rep.small.has(i)) add('warn', i, 'セリフが長く、文字が小さくなっています。短くすると読みやすくなります。');
-  });
-  // ヒアリング内容の反映漏れ
-  const pr = st.brief.product.trim(), cta = st.brief.cta.trim();
-  const all = normText([st.title, ...st.panels.flatMap(p => [p.narr, p.lineA, p.lineB])].join('|'));
-  if (pr && !all.includes(normText(pr))) add('warn', -1, `商品名「${pr}」が、台本のどこにも出てきません。`);
-  if (cta) {
-    const last = st.panels[3];
-    if (!normText([last.narr, last.lineA, last.lineB].join('|')).includes(normText(cta))) add('warn', 3, '「行動を促す一言」が、最終コマに入っていません。');
-  }
-  return out;
-}
-
-function renderChecks() {
-  lastChecks = runChecks(state, lastRep);
-  const ng = lastChecks.filter(c => c.lv === 'ng').length;
-  const pill = $('#checkPill');
-  pill.className = 'pill ' + (ng ? 'bad' : lastChecks.length ? 'warn' : 'ok');
-  pill.textContent = ng ? `⛔ 要確認 ${lastChecks.length}件` : lastChecks.length ? `⚠ 確認 ${lastChecks.length}件` : '✅ チェックOK';
-  const ul = $('#checkList'); ul.textContent = '';
-  const mk = (c, withPanel) => {
-    const li = document.createElement('li'); li.className = c.lv;
-    li.textContent = (withPanel && c.panel >= 0 ? `${c.panel + 1}コマ目：` : '') + c.text;
-    return li;
-  };
-  if (!lastChecks.length) { const li = document.createElement('li'); li.className = 'okline'; li.textContent = '✅ 問題は見つかりませんでした。'; ul.appendChild(li); }
-  lastChecks.forEach(c => ul.appendChild(mk(c, true)));
-  $$('.panel-card').forEach(card => {
-    const box = card.querySelector('.issues'); if (!box) return;
-    box.textContent = '';
-    lastChecks.filter(c => c.panel === Number(card.dataset.panel)).forEach(c => box.appendChild(mk(c, false)));
-  });
-}
-$('#checkPill').addEventListener('click', () => {
-  setTab('edit');
-  $('#checkCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
-});
-
-/* ---- 入力イベント ---- */
-document.addEventListener('input', e => {
-  const el = e.target.closest('[data-bind]');
-  if (!el) return;
-  setPath(state, el.dataset.bind, el.type === 'checkbox' ? el.checked : el.value);
-  changed();
-});
-document.addEventListener('change', e => {
-  const el = e.target.closest('select[data-bind]');
-  if (el) { setPath(state, el.dataset.bind, el.value); changed(); }
-});
-document.addEventListener('click', e => {
-  const s = e.target.closest('[data-set]');
-  if (s) {
-    let v = s.dataset.v;
-    if (/\.color$/.test(s.dataset.set)) v = Number(v);
-    setPath(state, s.dataset.set, v);
-    if (/\.sfx$/.test(s.dataset.set) && v) se('pon');
-    changed();
-    return;
-  }
-  const sm = e.target.closest('[data-sample]');
-  if (sm) loadSample(Number(sm.dataset.sample));
-});
-
-/* ---- サンプル読込（元に戻せる） ---- */
-function loadSample(i) {
-  const prev = JSON.parse(JSON.stringify(state));
-  const keep = { sound: state.sound, labels: state.labels, brief: state.brief };
-  state = fromSample(SAMPLES[i]);
-  state.sound = keep.sound; state.labels = keep.labels; state.brief = keep.brief;
-  changed();
-  se('pon');
-  toast(`「${SAMPLES[i].name}」を読み込みました`, '元に戻す', () => { state = sanitize(prev); changed(); });
-  if (innerWidth <= 860) $('#paneEdit').scrollTop = 0;
-}
-
-$('#resetBtn').addEventListener('click', () => {
-  if (!confirm('台本をぜんぶクリアします。よろしいですか？')) return;
-  const prev = JSON.parse(JSON.stringify(state));
-  const b = blankState(); b.sound = state.sound; b.layout = state.layout; b.chars = state.chars;
-  state = b; changed();
-  toast('台本をクリアしました', '元に戻す', () => { state = sanitize(prev); changed(); });
-});
-
-/* ---- タブ（スマホ） ---- */
-function setTab(t) {
-  $('#app').dataset.tab = t;
-  if (t === 'preview') $('#panePreview').scrollTop = 0;
-}
-$$('.tab[data-tab]').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
-
-/* ---- トースト ---- */
-let toastTimer = 0;
-function toast(msg, actLabel, act) {
-  const t = $('#toast');
-  t.textContent = msg;
-  if (actLabel) {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = actLabel;
-    b.addEventListener('click', () => { act(); t.classList.remove('show'); });
-    t.appendChild(b);
-  }
-  t.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), actLabel ? 5000 : 2600);
-}
-
-/* ---- 効果音（控えめ・ON/OFF付き） ---- */
-let actx = null;
-function tone(f, t0, dur, vol, type) {
-  const o = actx.createOscillator(), g = actx.createGain();
-  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0);
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(vol, t0 + .01);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g).connect(actx.destination);
-  o.start(t0); o.stop(t0 + dur + .02);
-}
-function se(kind) {
-  if (!state.sound) return;
-  try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    if (actx.state === 'suspended') actx.resume();
-    const t = actx.currentTime;
-    if (kind === 'pon') { tone(520, t, .14, .07); tone(780, t + .03, .16, .05, 'triangle'); }
-    else if (kind === 'done') { [523, 659, 784].forEach((f, i) => tone(f, t + i * .09, .22, .06)); }
-  } catch (e) { /* 音が出せない環境では何もしない */ }
-}
-$('#soundBtn').addEventListener('click', () => {
-  state.sound = !state.sound; changed();
-  if (state.sound) se('pon');
-});
-
-/* ---- PNG書き出し ---- */
-function savePng() {
-  if (lastChecks.length) {
-    const list = lastChecks.slice(0, 6).map(c => '・' + (c.panel >= 0 ? `${c.panel + 1}コマ目：` : '') + c.text).join('\n');
-    const more = lastChecks.length > 6 ? `\n…ほか${lastChecks.length - 6}件` : '';
-    if (!confirm(`保存前チェックで ${lastChecks.length} 件の確認事項があります。\n\n${list}${more}\n\nこのまま保存しますか？`)) return;
-  }
-  const sc = 2;
-  const L = layoutInfo(state.layout);
-  const c = document.createElement('canvas');
-  c.width = L.W * sc; c.height = L.H * sc;
-  renderComic(c.getContext('2d'), state, sc);
-  c.toBlob(blob => {
-    if (!blob) { toast('画像の生成に失敗しました'); return; }
-    const d = new Date(), pad = n => String(n).padStart(2, '0');
-    const name = (state.title.trim() || '4koma').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 24);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${name}_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.png`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    se('done');
-    toast(`PNG画像を保存しました（${c.width}×${c.height}px）`);
-  }, 'image/png');
-}
-['#saveBtn', '#saveBtn2', '#saveBtn3'].forEach(s => $(s).addEventListener('click', savePng));
-
-/* ---- 起動 ---- */
-buildUI();
-syncUI();
-redraw();
+  init();
+})();

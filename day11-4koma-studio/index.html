@@ -2,112 +2,126 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#fff9fc">
-  <title>4コマスタジオ｜100日チャレンジ Day 11</title>
-  <meta name="description" content="台本を入力すると、リアルタイムで4コマ漫画ができあがる。PNG画像で保存もできる、ブラウザだけで動く4コマ制作ツール。">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Day 11：ストーリー4コマ制作スタジオ</title>
+  <meta name="description" content="オカメインコの案内役が、商品やサービスを広告感なく物語で伝える4コマ漫画制作ツール。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="app" id="app" data-tab="edit">
-
-  <header class="topbar">
-    <a class="back" href="../index.html" aria-label="作品一覧へ戻る">←</a>
+  <header class="app-header">
     <div class="brand">
-      <span class="brand-day">DAY 11</span>
-      <h1>4コマスタジオ</h1>
+      <a class="back-link" href="../index.html" aria-label="作品一覧へ戻る">←</a>
+      <div>
+        <p class="brand-day">DAY 11 · STORY 4KOMA STUDIO</p>
+        <h1>ストーリー4コマ制作スタジオ</h1>
+      </div>
     </div>
-    <div class="top-actions">
-      <button id="checkPill" class="pill ok" type="button" title="品質チェックの結果">✅ チェックOK</button>
-      <button id="soundBtn" class="icon-btn" type="button" aria-pressed="true" title="効果音 ON / OFF">🔊</button>
-      <button id="saveBtn" class="btn primary" type="button">PNGで保存</button>
+    <div class="header-actions">
+      <div class="segmented" role="group" aria-label="レイアウト">
+        <button type="button" data-layout="vertical" class="is-active">縦4コマ<small>X・note・LP</small></button>
+        <button type="button" data-layout="grid">2×2グリッド<small>Instagram・資料</small></button>
+      </div>
+      <button type="button" class="btn btn-ghost" id="copyScriptBtn">台本をコピー</button>
+      <button type="button" class="btn btn-primary" id="exportBtn">PNG書き出し</button>
     </div>
   </header>
 
-  <main class="split">
-    <!-- ===== 左：台本エディタ ===== -->
-    <section class="pane editor" id="paneEdit" aria-label="台本エディタ">
-      <div class="card brief-card">
-        <h2 class="card-title"><span class="dot y"></span>商品プロモ台本ジェネレーター<small>ヒアリング内容から4コマのたたき台を作成</small></h2>
-        <label class="field"><span class="field-label">商品・サービス名（必須）</span>
-          <input type="text" data-bind="brief.product" maxlength="30" placeholder="例：ふわとろ米粉パン" autocomplete="off"></label>
-        <label class="field"><span class="field-label">ターゲット（誰向け？）</span>
-          <input type="text" data-bind="brief.target" maxlength="30" placeholder="例：忙しい共働き世帯" autocomplete="off"></label>
-        <label class="field"><span class="field-label">お悩み・困りごと</span>
-          <input type="text" data-bind="brief.worry" maxlength="40" placeholder="例：朝ごはんを作る時間がない…" autocomplete="off"></label>
-        <div class="field"><span class="field-label">商品の特長（1〜3つ）</span>
-          <input type="text" data-bind="brief.f1" maxlength="30" placeholder="特長1　例：レンジで1分" autocomplete="off">
-          <input type="text" data-bind="brief.f2" maxlength="30" placeholder="特長2　例：もちもち食感" autocomplete="off" class="gap">
-          <input type="text" data-bind="brief.f3" maxlength="30" placeholder="特長3　例：国産米粉100%使用" autocomplete="off" class="gap"></div>
-        <label class="field"><span class="field-label">行動を促す一言（最終コマに入ります）</span>
-          <input type="text" data-bind="brief.cta" maxlength="40" placeholder="例：詳しくは公式サイトへ！" autocomplete="off"></label>
-        <div class="field"><span class="field-label">ストーリーの型</span>
-          <div class="chips seg">
-            <button type="button" class="chip" data-set="brief.type" data-v="solve">お悩み解決型<small>困った→出会い→特長→解決</small></button>
-            <button type="button" class="chip" data-set="brief.type" data-v="after">ビフォーアフター型<small>Before→試す→驚き→After</small></button>
-          </div></div>
-        <button id="genBtn" class="btn primary wide" type="button">✨ 台本のたたき台を作る</button>
-      </div>
+  <nav class="mobile-tabs" role="tablist">
+    <button type="button" role="tab" data-tab="edit" class="is-active">編集</button>
+    <button type="button" role="tab" data-tab="preview">プレビュー</button>
+  </nav>
+
+  <main class="workspace" data-view="edit">
+    <!-- ===== 台本エディタ ===== -->
+    <section class="editor" aria-label="ストーリー台本エディタ">
 
       <div class="card">
-        <h2 class="card-title"><span class="dot y"></span>お題サンプル<small>ワンクリックでたたき台を入力</small></h2>
-        <div class="chips" id="samples"></div>
-      </div>
-
-      <div class="card">
-        <h2 class="card-title"><span class="dot c"></span>タイトル・レイアウト</h2>
-        <label class="field">
-          <span class="field-label">タイトル</span>
-          <input type="text" data-bind="title" maxlength="30" placeholder="例：完璧なプレゼン資料" autocomplete="off">
-        </label>
-        <div class="field">
-          <span class="field-label">レイアウト</span>
-          <div class="chips seg">
-            <button type="button" class="chip" data-set="layout" data-v="v">縦4コマ<small>X・SNS定番</small></button>
-            <button type="button" class="chip" data-set="layout" data-v="grid">2×2グリッド<small>Instagram向け</small></button>
-          </div>
+        <div class="card-head">
+          <h2>作品タイトル</h2>
+          <span class="save-state" id="saveState">下書き保存済み</span>
         </div>
-        <label class="check"><input type="checkbox" data-bind="labels"> 各コマに番号（1〜4）を付ける</label>
+        <input type="text" id="titleInput" class="field" maxlength="40" placeholder="例：忙しい朝の小さな発見">
       </div>
 
       <div class="card">
-        <h2 class="card-title"><span class="dot y"></span>キャラクター<small>Aは左・Bは右に登場</small></h2>
-        <div class="char-grid" id="chars"></div>
+        <div class="card-head">
+          <h2>ストーリーテンプレート</h2>
+          <span class="hint">ワンクリックで4コマ分を入力</span>
+        </div>
+        <div class="template-grid" id="templateGrid"></div>
       </div>
 
-      <div id="panels"></div>
+      <div id="panelEditors"></div>
 
-      <div class="card" id="checkCard">
-        <h2 class="card-title"><span class="dot c"></span>品質チェック<small>保存前にも自動で確認します</small></h2>
-        <ul id="checkList" class="check-list"></ul>
-        <p class="note left">NGワードの検出は目安です。最終的な表現の判断は、広告表現の担当者・法務の確認を受けてください。</p>
+      <div class="card">
+        <div class="card-head">
+          <h2>控えめクレジット</h2>
+          <label class="switch">
+            <input type="checkbox" id="creditOn">
+            <span class="switch-track"></span>
+            <span class="switch-label">表示する</span>
+          </label>
+        </div>
+        <p class="hint block">強い宣伝帯ではなく、4コマの下に小さく添える案内枠です。</p>
+        <div class="credit-fields" id="creditFields">
+          <label class="label">提供・制作表記<input type="text" id="creditProvider" class="field" maxlength="40" placeholder="例：提供：ことりフーズ株式会社"></label>
+          <label class="label">紹介したものの一言メモ<input type="text" id="creditMemo" class="field" maxlength="50" placeholder="例：作中のスープ：お湯をそそぐだけの「朝ポタ」"></label>
+          <label class="label">SNSアカウント名<input type="text" id="creditSns" class="field" maxlength="30" placeholder="例：@kotori_foods"></label>
+        </div>
       </div>
 
-      <div class="card foot-card">
-        <button id="resetBtn" class="btn ghost" type="button">台本をぜんぶクリア</button>
-        <p class="note">入力内容は自動でこのブラウザに保存されます。</p>
+      <div class="card">
+        <div class="card-head">
+          <h2>キャラクター画像</h2>
+          <span class="hint" id="charSource">標準：オカメインコ</span>
+        </div>
+        <div class="char-strip" id="charStrip"></div>
+        <p class="hint block">自社の公式キャラ画像に差し替えできます。6表情シートは「上段：ふつう・うれしい・ひらめき／下段：びっくり・なやむ・のんびり」の3列×2行で用意してください。</p>
+        <div class="upload-row">
+          <div class="segmented small" role="group" aria-label="アップロード形式">
+            <button type="button" data-upmode="sheet" class="is-active">6表情シート</button>
+            <button type="button" data-upmode="single">単体画像</button>
+          </div>
+          <label class="check"><input type="checkbox" id="removeWhite" checked> 白い背景を透過</label>
+        </div>
+        <div class="upload-row">
+          <label class="btn btn-ghost file-btn">画像を選んで差し替え<input type="file" id="charUpload" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+          <button type="button" class="btn btn-text" id="charReset">標準のオカメインコに戻す</button>
+        </div>
+      </div>
+
+      <div class="card danger-zone">
+        <button type="button" class="btn btn-text" id="clearAll">台本をすべてクリア</button>
       </div>
     </section>
 
-    <!-- ===== 右：プレビュー ===== -->
-    <section class="pane preview" id="panePreview" aria-label="4コマ漫画プレビュー">
-      <div class="stage">
-        <canvas id="cv" role="img" aria-label="4コマ漫画のプレビュー"></canvas>
-      </div>
-      <div class="preview-actions">
-        <button id="saveBtn2" class="btn primary wide" type="button">⬇ PNG画像で保存</button>
+    <!-- ===== プレビュー ===== -->
+    <section class="preview" aria-label="4コマ漫画プレビュー">
+      <div class="preview-inner">
+        <div class="preview-bar">
+          <span class="preview-title">リアルタイムプレビュー</span>
+          <span class="preview-meta" id="previewMeta">縦4コマ・800×—</span>
+        </div>
+        <div class="segmented mobile-layout" role="group" aria-label="レイアウト">
+          <button type="button" data-layout="vertical" class="is-active">縦4コマ<small>X・note・LP</small></button>
+          <button type="button" data-layout="grid">2×2グリッド<small>Instagram・資料</small></button>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="comicCanvas" aria-label="4コマ漫画プレビュー"></canvas>
+        </div>
+        <div class="preview-actions">
+          <button type="button" class="btn btn-ghost" id="copyScriptBtn2">台本をコピー</button>
+          <button type="button" class="btn btn-primary" id="exportBtn2">高解像度PNGを書き出す</button>
+        </div>
       </div>
     </section>
   </main>
 
-  <nav class="tabbar" aria-label="表示切り替え">
-    <button type="button" class="tab" data-tab="edit">✏️ 台本</button>
-    <button type="button" class="tab" data-tab="preview">👀 確認</button>
-    <button type="button" class="tab save" id="saveBtn3">⬇ 保存</button>
-  </nav>
-
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-</div>
-<script src="script.js"></script>
+
+  <script src="script.js"></script>
 </body>
 </html>
