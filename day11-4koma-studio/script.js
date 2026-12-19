@@ -49,12 +49,7 @@ const CASTS = [
   { id: 'B',  label: 'Bだけ' },
 ];
 const SFX = ['ドン！', 'シーン…', 'ズコーッ', 'ピカーン！', 'えっ…', 'ガーン', 'ドヤッ', 'ワイワイ'];
-const KI = [
-  { c: '起', sub: 'はじまり' },
-  { c: '承', sub: 'つづき' },
-  { c: '転', sub: 'ひっくり返る' },
-  { c: '結', sub: 'オチ' },
-];
+const KI = ['1', '2', '3', '4'];
 
 const ENUM = {
   role: ROLES.map(r => r.id),
@@ -454,13 +449,15 @@ function bow(ctx, x, y, c) {
 
 function drawBackHair(ctx, role, col) {
   if (role === 'student') {
-    ctx.beginPath();
-    ctx.moveTo(-54, -8);
-    ctx.quadraticCurveTo(-64, 54, -40, 58);
-    ctx.lineTo(40, 58);
-    ctx.quadraticCurveTo(64, 54, 54, -8);
-    ctx.closePath();
-    fillStroke(ctx, col.hair);
+    [-1, 1].forEach(sx => {
+      ctx.beginPath();
+      ctx.moveTo(sx * 48, -14);
+      ctx.quadraticCurveTo(sx * 70, 18, sx * 58, 46);
+      ctx.quadraticCurveTo(sx * 48, 52, sx * 38, 38);
+      ctx.lineTo(sx * 36, 0);
+      ctx.closePath();
+      fillStroke(ctx, col.hair);
+    });
   } else if (role === 'okan') {
     const pts = [];
     for (let a = 172; a <= 368; a += 16) pts.push([Math.cos(a * Math.PI / 180) * 45, Math.sin(a * Math.PI / 180) * 43 + 4]);
@@ -634,7 +631,6 @@ function drawFrontHairAndProps(ctx, role, col, emo, lw) {
     case 'student':
       hairShort(ctx, col.hair, -2);
       bow(ctx, 34, -36, '#ff7fb2');
-      ctx.beginPath(); ctx.moveTo(-50, -4); ctx.quadraticCurveTo(-54, 20, -48, 30); ctx.moveTo(50, -4); ctx.quadraticCurveTo(54, 20, 48, 30); ctx.stroke();
       break;
   }
 }
@@ -851,7 +847,7 @@ function drawPanel(ctx, st, i, r, L) {
   if (lab) {
     ctx.beginPath(); ctx.rect(0, 0, 32, 32); ctx.fillStyle = INK; ctx.fill();
     ctx.fillStyle = '#ffc2de'; ctx.font = `900 20px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(KI[i].c, 16, 17);
+    ctx.fillText(String(i + 1), 16, 17);
   }
   ctx.restore();
 
@@ -979,7 +975,7 @@ function buildUI() {
   const pb = $('#panels');
   for (let i = 0; i < 4; i++) {
     const card = document.createElement('div'); card.className = 'card panel-card'; card.dataset.panel = i;
-    card.innerHTML = `<h2 class="card-title"><span class="kitag">${KI[i].c}</span>${i + 1}コマ目 <span class="sub">${KI[i].sub}</span></h2>`;
+    card.innerHTML = `<h2 class="card-title"><span class="kitag">${KI[i]}</span>${i + 1}コマ目</h2>`;
     const pre = `panels.${i}.`;
     card.appendChild(field('ナレーション（ト書き・任意）', textInput(pre + 'narr', '例：翌朝', 40)));
     const row = document.createElement('div'); row.className = 'row2';
