@@ -180,3 +180,77 @@ footer {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ===== カテゴリー ===== */
+.category-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.64);
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, color 160ms ease;
+}
+
+.filter-btn:hover {
+  border-color: var(--accent);
+}
+
+.filter-btn.is-active {
+  border-color: var(--ink);
+  color: #fff;
+  background: var(--ink);
+}
+
+.filter-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.filter-count {
+  font-family: Arial, sans-serif;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.category-badge {
+  position: absolute;
+  top: 21px;
+  right: 22px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: "Hiragino Sans", "Yu Gothic", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.category-badge.cat-game { color: #9a4f3a; background: #f8e3da; }
+.category-badge.cat-business { color: #2f5a6e; background: #dceaf1; }
+.category-badge.cat-life { color: #4f6a3c; background: #e4eed8; }
+.dot.cat-game { background: #d1785d; }
+.dot.cat-business { background: #4f87a3; }
+.dot.cat-life { background: #7d9c62; }
+
+.work-card[hidden] {
+  display: none;
+}

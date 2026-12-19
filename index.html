@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f5ef">
   <title>100日チャレンジ 作品一覧</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   
@@ -35,68 +35,85 @@
         <h2 id="works-title">チャレンジの記録</h2>
         <span class="work-count">DAY 01 — 11</span>
       </div>
+      <div class="category-filter" role="group" aria-label="カテゴリーで絞り込み">
+        <button type="button" class="filter-btn is-active" data-filter="all" aria-pressed="true">すべて <span class="filter-count"></span></button>
+        <button type="button" class="filter-btn" data-filter="game" aria-pressed="false"><i class="dot cat-game"></i>ゲーム <span class="filter-count"></span></button>
+        <button type="button" class="filter-btn" data-filter="business" aria-pressed="false"><i class="dot cat-business"></i>業務アプリ <span class="filter-count"></span></button>
+        <button type="button" class="filter-btn" data-filter="life" aria-pressed="false"><i class="dot cat-life"></i>くらし・趣味 <span class="filter-count"></span></button>
+      </div>
       <div class="work-grid">
-        <a class="work-card" href="day01-omikuji/index.html">
+        <a class="work-card" href="day01-omikuji/index.html" data-category="life">
+          <span class="category-badge cat-life">くらし・趣味</span>
           <span class="day-label">DAY 01</span>
           <span class="work-title">今日の運勢</span>
           <span class="work-description">今日の一枚を引く、おみくじアプリ。</span>
           <span class="card-arrow" aria-hidden="true">→</span>
         </a>
-        <a class="work-card" href="day02-sake-log/index.html">
+        <a class="work-card" href="day02-sake-log/index.html" data-category="life">
+          <span class="category-badge cat-life">くらし・趣味</span>
           <span class="day-label">DAY 02</span>
           <span class="work-title">SAKE TASTING LOG</span>
           <span class="work-description">日本酒の味わいと感想を記録する、テイスティングログ。</span>
           <span class="card-arrow" aria-hidden="true">→</span>
         </a>
-        <a class="work-card" href="day03-career-cards/index.html">
+        <a class="work-card" href="day03-career-cards/index.html" data-category="life">
+          <span class="category-badge cat-life">くらし・趣味</span>
           <span class="day-label">DAY 03</span>
           <span class="work-title">わたしの強み図鑑</span>
           <span class="work-description">6つの問いでキャリアタイプを診断し、強みカード画像を作る。</span>
           <span class="card-arrow" aria-hidden="true">→</span>
         </a>
-        <a class="work-card" href="day04-slide-puzzle/index.html">
+        <a class="work-card" href="day04-slide-puzzle/index.html" data-category="game">
+          <span class="category-badge cat-game">ゲーム</span>
           <span class="day-label">DAY 04</span>
           <span class="work-title">RETRO PLASTIC SLIDE PUZZLE</span>
           <span class="work-description">1970年代のプラスチック製を再現した、4種の図案が選べるスライドパズル。</span>
           <span class="card-arrow" aria-hidden="true">→</span>
         </a>
-        <a class="work-card" href="day05-haiku-atelier/index.html">
+        <a class="work-card" href="day05-haiku-atelier/index.html" data-category="life">
+          <span class="category-badge cat-life">くらし・趣味</span>
           <span class="day-label">DAY 05</span>
           <span class="work-title">HAIKU ATELIER</span>
           <span class="work-description">俳句を査定してランク認定。情景をフィルム写真風のアートカードに仕立てる俳句アプリ。</span>
           <span class="card-arrow" aria-hidden="true">→</span>
         </a>
-        <a class="work-card" href="day06-ai-news-anchor/index.html">
+        <a class="work-card" href="day06-ai-news-anchor/index.html" data-category="business">
+          <span class="category-badge cat-business">業務アプリ</span>
           <span class="day-label">DAY 06</span>
           <span class="work-title">AIニュースアンカー</span>
           <span class="work-description">出来事をニュース原稿に自動変換。実写アナウンサーが口パク付きで読み上げるAIニューススタジオ。</span>
           <span class="card-arrow" aria-hidden="true">→</span>
         </a>
-        <a class="work-card" href="day07-usausa-choco-panic/index.html">
+        <a class="work-card" href="day07-usausa-choco-panic/index.html" data-category="game">
+          <span class="category-badge cat-game">ゲーム</span>
           <span class="day-label">DAY 07</span>
           <span class="work-title">うさうさチョコっと大作戦</span>
           <span class="work-description">80年代LCD風レトロゲーム。食いしん坊ウサギのモモちゃんがチョコを食べ尽くす、携帯型電子ゲーム機風アクション。</span>
           <span class="card-arrow" aria-hidden="true">→</span>
         </a>
-        <a class="work-card" href="day08-hiroshima-okonomiyaki/index.html">
+        <a class="work-card" href="day08-hiroshima-okonomiyaki/index.html" data-category="game">
+          <span class="category-badge cat-game">ゲーム</span>
           <span class="day-label">DAY 08</span>
           <span class="work-title">広島お好み焼き職人道場</span>
           <span class="work-description">見習い少女と一緒に「そば肉玉」の重ね焼きに挑戦。順番を間違えても焼き上げて、大将に広島弁で採点してもらうクッキングゲーム。</span>
           <span class="card-arrow" aria-hidden="true">→</span>
         </a>
-        <a class="work-card" href="day09-invoice-db-studio/index.html">
+        <a class="work-card" href="day09-invoice-db-studio/index.html" data-category="business">
+          <span class="category-badge cat-business">業務アプリ</span>
           <span class="day-label">DAY 09</span>
           <span class="work-title">帳票スタジオ</span>
           <span class="work-description">請求書・見積書・納品書をまとめて管理。部署ごとの枝番を自動採番し、入金額や振込名義から請求書を逆引きでき、A4帳票をそのまま印刷できる業務データベース。</span>
           <span class="card-arrow" aria-hidden="true">→</span>
         </a>
-        <a class="work-card" href="day10-tram-puzzle/index.html">
+        <a class="work-card" href="day10-tram-puzzle/index.html" data-category="game">
+          <span class="category-badge cat-game">ゲーム</span>
           <span class="day-label">DAY 10</span>
           <span class="work-title">路面電車・紙屋町ジャンクション脱出パズル</span>
           <span class="work-description">広島・紙屋町の交差点にひしめく路面電車を、順番を考えてタップで発車。6種の車両と赤信号が行く手をふさぐ、全5ステージ＋エンドレスの箱庭パズル。</span>
           <span class="card-arrow" aria-hidden="true">→</span>
         </a>
-        <a class="work-card" href="day11-4koma-studio/index.html">
+        <a class="work-card" href="day11-4koma-studio/index.html" data-category="business">
+          <span class="category-badge cat-business">業務アプリ</span>
           <span class="day-label">DAY 11</span>
           <span class="work-title">ストーリー4コマ制作スタジオ</span>
           <span class="work-description">オカメインコの案内役1羽が、商品やサービスを広告感なく物語で伝える4コマ制作ツール。6表情・構図・背景トーンを選び、縦4コマ／2×2グリッドの高解像度PNGで書き出せます。</span>
@@ -107,5 +124,24 @@
 
     <footer>100 DAYS, ONE SMALL STEP AT A TIME.</footer>
   </main>
+  <script>
+    // カテゴリー絞り込み（カードの data-category を数えて表示を切り替える）
+    (() => {
+      const cards = [...document.querySelectorAll('.work-card')];
+      const buttons = [...document.querySelectorAll('.filter-btn')];
+      buttons.forEach((btn) => {
+        const f = btn.dataset.filter;
+        btn.querySelector('.filter-count').textContent =
+          f === 'all' ? cards.length : cards.filter((c) => c.dataset.category === f).length;
+        btn.addEventListener('click', () => {
+          buttons.forEach((b) => {
+            b.classList.toggle('is-active', b === btn);
+            b.setAttribute('aria-pressed', String(b === btn));
+          });
+          cards.forEach((c) => { c.hidden = f !== 'all' && c.dataset.category !== f; });
+        });
+      });
+    })();
+  </script>
 </body>
 </html>
