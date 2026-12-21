@@ -423,17 +423,6 @@ h1 span {
   .icon-btn { width: 34px; height: 34px; font-size: 16px; }
 }
 
-.dex-card .tag {
-  display: inline-block;
-  margin-left: 4px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: #e6f4f8;
-  color: #2c6f8f;
-  font-style: normal;
-  font-size: 9px;
-}
-
 @media (max-width: 480px) {
   .dex-grid { grid-template-columns: 1fr; gap: 6px; }
   .dex-card canvas { width: 60px; height: 60px; }

@@ -1319,7 +1319,7 @@
       cv.width = cv.height = 108;
       drawItemToCanvas(cv, lv, !got);
       const info = document.createElement('div');
-      info.innerHTML = `<span class="no">No.${lv + 1}${lv < 5 ? '<i class="tag">落ちてくる</i>' : ''}</span>
+      info.innerHTML = `<span class="no">No.${lv + 1}</span>
         <span class="nm">${got ? it.name : '？？？'}</span>
         <span class="ds">${got ? it.desc : (lv === 0 ? '落とすと登録されます。' : `${ITEMS[lv - 1].name}どうしを合体させると…？`)}</span>
         ${got ? `<span class="ct">${lv === 0 ? '落とした' : '作った'}回数：${dex[lv]}</span>` : ''}`;
