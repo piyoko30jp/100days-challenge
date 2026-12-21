@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#bfe6f7">
+  <title>Day 12：ひろしま名物・どんどん合体！</title>
+  <meta name="description" content="広島の名物を上から落として、同じもの同士をくっつけて進化させる物理落ちものマージパズル。">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="title-row">
+        <a class="back-link" href="../index.html" aria-label="作品一覧へ戻る">←</a>
+        <h1>ひろしま名物<span>どんどん合体！</span></h1>
+        <div class="tools">
+          <button id="btnDex" class="icon-btn" aria-label="図鑑をひらく" title="図鑑">📖</button>
+          <button id="btnSound" class="icon-btn" aria-label="サウンド切替" title="サウンド">🔊</button>
+          <button id="btnRetry" class="icon-btn" aria-label="最初からやり直す" title="やり直す">↻</button>
+        </div>
+      </div>
+      <div class="status-row">
+        <div class="stat"><small>SCORE</small><b id="score">0</b></div>
+        <div class="stat best"><small>BEST</small><b id="best">0</b></div>
+        <div class="stat next"><small>NEXT</small><canvas id="nextCanvas" width="80" height="80" aria-label="次のアイテム"></canvas></div>
+      </div>
+    </header>
+
+    <div class="stage" id="stage">
+      <canvas id="game" aria-label="ゲーム画面"></canvas>
+      <div class="hint" id="hint">左右にうごかして、<br>はなすとドロップ！</div>
+    </div>
+
+    <nav class="evo" id="evo" aria-label="進化リング"></nav>
+  </div>
+
+  <!-- 図鑑モーダル -->
+  <div class="modal" id="dexModal" role="dialog" aria-modal="true" aria-labelledby="dexTitle">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2 id="dexTitle">📖 名物図鑑</h2>
+        <button class="close-btn" data-close="dexModal" aria-label="閉じる">×</button>
+      </div>
+      <p class="dex-progress" id="dexProgress"></p>
+      <div class="dex-grid" id="dexGrid"></div>
+    </div>
+  </div>
+
+  <!-- リザルトモーダル -->
+  <div class="modal" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+    <div class="sheet result">
+      <h2 id="resultTitle">ゲームオーバー</h2>
+      <div class="new-badge" id="newBadge">🎉 ハイスコア更新！</div>
+      <div class="result-score"><small>SCORE</small><b id="resultScore">0</b></div>
+      <div class="result-best">ベストスコア：<span id="resultBest">0</span></div>
+      <div class="result-top">
+        <canvas id="resultIcon" width="160" height="160"></canvas>
+        <div>
+          <small>今回つくった最高ランク</small>
+          <b id="resultTopName">-</b>
+          <span id="resultTopRank"></span>
+        </div>
+      </div>
+      <div class="result-actions">
+        <button class="primary-btn" id="btnAgain">もう一度遊ぶ</button>
+        <button class="sub-btn" id="btnResultDex">図鑑を見る</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
