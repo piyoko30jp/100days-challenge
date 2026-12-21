@@ -22,7 +22,7 @@
     { name: 'はっさく大福', r: 13, colors: ['#ffb347', '#ffffff', '#ffd59a'], desc: 'ふわふわ白餅に、甘ずっぱい柑橘をまるごと包んだ和菓子。' },
     { name: '広島レモン', r: 18, colors: ['#ffe02e', '#fff7a0', '#7cc243'], desc: '瀬戸内の陽ざしをたっぷり浴びた、香りさわやかなレモン。' },
     { name: 'もみじ饅頭', r: 24, colors: ['#e9a04f', '#c46a28', '#ffd9a0'], desc: '楓の葉のかたちに焼き上げた、こんがり香ばしいお饅頭。' },
-    { name: 'おむすび', r: 30, colors: ['#ffffff', '#1f2d22', '#e8f0e0'], desc: 'ぎゅっとにぎった三角おむすび。パリッと海苔を巻いて。' },
+    { name: 'おむすび', r: 30, colors: ['#ffffff', '#1f2d22', '#e8f0e0'], desc: 'ぎゅっとにぎった三角おむすびを、パリッと海苔でまるごとくるんで。' },
     { name: 'クリームパン', r: 37, colors: ['#f0b45a', '#fff1c4', '#c4782d'], desc: 'ふっくら焼いた生地に、とろ〜りカスタードがたっぷり。' },
     { name: 'レモン焼き牡蠣', r: 46, colors: ['#fff6e8', '#ffe02e', '#a89888'], desc: 'ぷっくり大粒の牡蠣を殻ごと焼いて、レモンをきゅっと。' },
     { name: '醤油ラーメン', r: 56, colors: ['#c8352b', '#d9944a', '#f3cf6b'], desc: '豚骨醤油のスープに背脂、なるととねぎをのせた一杯。' },
@@ -130,16 +130,16 @@
   }
 
   // かわいい顔
-  function face(c, x, y, s, mood = 'smile') {
+  function face(c, x, y, s, mood = 'smile', ink = '#3a2418') {
     c.save();
     c.translate(x, y);
     c.scale(s, s);
     c.fillStyle = 'rgba(255,110,120,.42)';
     ellipse(c, -0.44, 0.14, 0.14, 0.085); c.fill();
     ellipse(c, 0.44, 0.14, 0.14, 0.085); c.fill();
-    c.fillStyle = '#3a2418';
+    c.fillStyle = ink;
     if (mood === 'happy') {
-      c.strokeStyle = '#3a2418'; c.lineWidth = 0.06; c.lineCap = 'round';
+      c.strokeStyle = ink; c.lineWidth = 0.06; c.lineCap = 'round';
       c.beginPath(); c.arc(-0.25, 0.02, 0.08, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
       c.beginPath(); c.arc(0.25, 0.02, 0.08, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
     } else {
@@ -149,7 +149,7 @@
       circle(c, -0.27, -0.06, 0.03); c.fill();
       circle(c, 0.23, -0.06, 0.03); c.fill();
     }
-    c.strokeStyle = '#3a2418';
+    c.strokeStyle = ink;
     c.lineWidth = 0.05;
     c.lineCap = 'round';
     if (mood === 'open' || mood === 'happy') {
@@ -231,63 +231,79 @@
         const lower = Math.max(0, Math.sin(t));
         return (0.71 + 0.26 * lobe * (1 - 0.2 * lower) + 0.01 * Math.cos(15 * phi)) * (1 - 0.04 * lower);
       };
-      // 軸
-      c.fillStyle = linear(c, -0.1, 0, 0.1, 0, ['#e7b86a', '#c98a40', '#e7b86a']);
-      roundPoly(c, [[-0.09, 0.6], [0.09, 0.6], [0.1, 0.9], [-0.1, 0.9]], 0.07); c.fill();
-      // 側面（焼き色の薄い生地）
+      // 生地は一色。陰影（内側の影と光）でふっくらした立体感を出す
+      const leafShape = (withHole) => {
+        c.beginPath();
+        if (withHole) c.rect(-3, -3, 6, 6);
+        for (let i = 0; i <= 120; i++) {
+          const t = (i / 120) * TAU, r = leafR(t);
+          if (i === 0) c.moveTo(Math.cos(t) * r, Math.sin(t) * r); else c.lineTo(Math.cos(t) * r, Math.sin(t) * r);
+        }
+        c.closePath();
+      };
       shadowOn(c, px);
-      c.save(); c.translate(0, 0.02);
-      polarPath(c, 120, leafR);
-      c.fillStyle = linear(c, 0, -1, 0, 1, ['#f7dc9c', '#efc677', '#e0ad5c']);
+      leafShape(false);
+      c.fillStyle = radial(c, -0.22, -0.3, 0.05, 1.05, ['#f0bb6c', '#d7944a', '#b8732f'], 0, 0.05);
       c.fill();
-      c.restore();
       shadowOff(c);
-      // 上面（こんがり焼き色）
-      c.save(); c.translate(0, -0.03); c.scale(0.9, 0.9);
-      polarPath(c, 120, leafR);
-      c.fillStyle = radial(c, -0.15, -0.25, 0.05, 1.0, ['#dd9a52', '#c0732f', '#9a531d'], 0, 0);
-      c.fill();
+      c.save();
+      leafShape(false); c.clip();
+      // 右下のふちに焼き色の影
+      c.shadowColor = 'rgba(110,52,12,.6)';
+      c.shadowBlur = px * 0.22;
+      c.shadowOffsetX = -px * 0.06; c.shadowOffsetY = -px * 0.09;
+      leafShape(true); c.fillStyle = '#000'; c.fill('evenodd');
+      // 左上のふちに光
+      c.shadowColor = 'rgba(255,236,190,.75)';
+      c.shadowBlur = px * 0.16;
+      c.shadowOffsetX = px * 0.05; c.shadowOffsetY = px * 0.07;
+      leafShape(true); c.fill('evenodd');
       c.restore();
       // 焼き印の葉脈（控えめなくぼみ＋ハイライト）
-      const hub = [0, 0.28];
+      const hub = [0, 0.3];
       c.lineCap = 'round';
       [['rgba(255,226,175,.3)', 0.018], ['rgba(100,48,14,.32)', 0]].forEach(([col, off]) => {
         c.strokeStyle = col; c.lineWidth = 0.03;
         for (let i = 0; i < 5; i++) {
           const t = -Math.PI / 2 + (i * TAU) / 5;
           const ux = Math.cos(t), uy = Math.sin(t);
-          const len = leafR(t) * 0.9 * 0.74;
+          const len = leafR(t) * 0.68;
           const sx = hub[0] + ux * 0.14, sy = hub[1] + uy * 0.14;
-          const ex = ux * len, ey = -0.03 + uy * len * 0.92;
+          const ex = ux * len, ey = uy * len;
           c.beginPath(); c.moveTo(sx + off, sy + off); c.lineTo(ex + off, ey + off); c.stroke();
         }
       });
       gloss(c, -0.38, -0.4, 0.2, 0.08, 0.45);
       face(c, 0, -0.02, 0.62, 'happy');
     },
-    // 4. おむすび
+    // 4. おむすび（全面海苔巻き）
     (c, px) => {
       const tri = [[0, -0.95], [0.95, 0.74], [-0.95, 0.74]];
       shadowOn(c, px);
       roundPoly(c, tri, 0.34);
-      c.fillStyle = radial(c, -0.2, -0.35, 0.05, 1.1, ['#ffffff', '#fbf8f2', '#e2dccf'], 0, 0);
+      c.fillStyle = radial(c, -0.25, -0.35, 0.05, 1.1, ['#3d5442', '#223226', '#111a13'], 0, 0.1);
       c.fill();
       shadowOff(c);
       c.save();
       roundPoly(c, tri, 0.34); c.clip();
+      // 海苔の繊維っぽいムラ
       const rnd = rng(44);
-      c.fillStyle = 'rgba(200,190,170,.45)';
-      for (let i = 0; i < 36; i++) {
-        ellipse(c, (rnd() - 0.5) * 1.7, (rnd() - 0.6) * 1.4, 0.06, 0.03, rnd() * 3); c.fill();
+      for (let i = 0; i < 60; i++) {
+        c.fillStyle = rnd() > 0.5 ? 'rgba(90,130,95,.22)' : 'rgba(0,0,0,.25)';
+        ellipse(c, (rnd() - 0.5) * 1.8, (rnd() - 0.55) * 1.6, 0.05 + rnd() * 0.05, 0.012, rnd() * 3); c.fill();
       }
-      // 海苔
-      c.fillStyle = linear(c, -0.45, 0, 0.45, 0, ['#18241b', '#2f4434', '#18241b']);
-      c.fillRect(-0.44, 0.3, 0.88, 0.6);
-      c.fillStyle = 'rgba(120,170,130,.18)';
-      c.fillRect(-0.3, 0.34, 0.12, 0.5);
+      // 巻き終わりの合わせ目
+      c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 0.025;
+      c.beginPath(); c.moveTo(-0.95, 0.42); c.quadraticCurveTo(0, 0.5, 0.95, 0.42); c.stroke();
+      c.strokeStyle = 'rgba(140,180,145,.18)';
+      c.beginPath(); c.moveTo(-0.95, 0.445); c.quadraticCurveTo(0, 0.525, 0.95, 0.445); c.stroke();
+      // ふちのつや
+      c.strokeStyle = 'rgba(160,200,165,.28)'; c.lineWidth = 0.05;
+      roundPoly(c, [[0, -0.9], [0.9, 0.7], [-0.9, 0.7]], 0.3); c.stroke();
       c.restore();
-      gloss(c, -0.32, -0.25, 0.14, 0.07, 0.8);
-      face(c, 0, -0.02, 0.8, 'smile');
+      gloss(c, -0.3, -0.3, 0.16, 0.06, 0.3);
+      gloss(c, -0.42, -0.12, 0.06, 0.025, 0.25);
+      face(c, 0, 0.08, 0.8, 'smile', '#fff8e8');
     },
     // 5. クリームパン
     (c, px) => {
