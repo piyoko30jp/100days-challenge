@@ -222,33 +222,48 @@
       c.restore();
       face(c, 0, 0.1, 0.85, 'smile');
     },
-    // 3. もみじ饅頭
+    // 3. もみじ饅頭（ふっくら・なだらかな楓型）
     (c, px) => {
-      const pts = [];
-      for (let i = 0; i < 5; i++) {
-        const a = -Math.PI / 2 + (i * TAU) / 5, d = Math.PI / 180;
-        pts.push([Math.cos(a - 36 * d) * 0.46, Math.sin(a - 36 * d) * 0.46]);
-        pts.push([Math.cos(a - 17 * d) * 0.84, Math.sin(a - 17 * d) * 0.84]);
-        pts.push([Math.cos(a) * 1.06, Math.sin(a) * 1.06]);
-        pts.push([Math.cos(a + 17 * d) * 0.84, Math.sin(a + 17 * d) * 0.84]);
-      }
+      // 5枚の丸い葉先。谷は浅く、下の2枚は少し小ぶり
+      const leafR = (t) => {
+        const phi = t + Math.PI / 2;
+        const lobe = Math.pow((1 + Math.cos(5 * phi)) / 2, 0.62);
+        const lower = Math.max(0, Math.sin(t));
+        return (0.71 + 0.26 * lobe * (1 - 0.2 * lower) + 0.01 * Math.cos(15 * phi)) * (1 - 0.04 * lower);
+      };
       // 軸
-      c.fillStyle = '#b5622a';
-      roundPoly(c, [[-0.07, 0.4], [0.07, 0.4], [0.09, 0.92], [-0.09, 0.92]], 0.05); c.fill();
+      c.fillStyle = linear(c, -0.1, 0, 0.1, 0, ['#e7b86a', '#c98a40', '#e7b86a']);
+      roundPoly(c, [[-0.09, 0.6], [0.09, 0.6], [0.1, 0.9], [-0.1, 0.9]], 0.07); c.fill();
+      // 側面（焼き色の薄い生地）
       shadowOn(c, px);
-      smoothClosed(c, pts);
-      c.fillStyle = radial(c, -0.15, -0.2, 0.05, 1.05, ['#ffe0a6', '#f0ad5a', '#c46a28'], 0, 0);
+      c.save(); c.translate(0, 0.02);
+      polarPath(c, 120, leafR);
+      c.fillStyle = linear(c, 0, -1, 0, 1, ['#f7dc9c', '#efc677', '#e0ad5c']);
       c.fill();
+      c.restore();
       shadowOff(c);
-      c.lineWidth = 0.05; c.strokeStyle = '#a8521c'; c.stroke();
-      // 焼き印の葉脈
-      c.strokeStyle = 'rgba(150,70,20,.35)'; c.lineWidth = 0.04; c.lineCap = 'round';
-      for (let i = 0; i < 5; i++) {
-        const a = -Math.PI / 2 + (i * TAU) / 5;
-        c.beginPath(); c.moveTo(Math.cos(a) * 0.35, Math.sin(a) * 0.35); c.lineTo(Math.cos(a) * 0.82, Math.sin(a) * 0.82); c.stroke();
-      }
-      gloss(c, -0.35, -0.42, 0.18, 0.09, 0.55);
-      face(c, 0, 0.05, 0.78, 'happy');
+      // 上面（こんがり焼き色）
+      c.save(); c.translate(0, -0.03); c.scale(0.9, 0.9);
+      polarPath(c, 120, leafR);
+      c.fillStyle = radial(c, -0.15, -0.25, 0.05, 1.0, ['#dd9a52', '#c0732f', '#9a531d'], 0, 0);
+      c.fill();
+      c.restore();
+      // 焼き印の葉脈（控えめなくぼみ＋ハイライト）
+      const hub = [0, 0.28];
+      c.lineCap = 'round';
+      [['rgba(255,226,175,.3)', 0.018], ['rgba(100,48,14,.32)', 0]].forEach(([col, off]) => {
+        c.strokeStyle = col; c.lineWidth = 0.03;
+        for (let i = 0; i < 5; i++) {
+          const t = -Math.PI / 2 + (i * TAU) / 5;
+          const ux = Math.cos(t), uy = Math.sin(t);
+          const len = leafR(t) * 0.9 * 0.74;
+          const sx = hub[0] + ux * 0.14, sy = hub[1] + uy * 0.14;
+          const ex = ux * len, ey = -0.03 + uy * len * 0.92;
+          c.beginPath(); c.moveTo(sx + off, sy + off); c.lineTo(ex + off, ey + off); c.stroke();
+        }
+      });
+      gloss(c, -0.38, -0.4, 0.2, 0.08, 0.45);
+      face(c, 0, -0.02, 0.62, 'happy');
     },
     // 4. おむすび
     (c, px) => {
