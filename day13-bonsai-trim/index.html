@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff6df">
+  <meta name="description" content="いらない枝をチョキン！ポップな盆栽の剪定パズル。">
+  <title>盆栽カット道場 | BONSAI TRIM!!</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="home">
+  <header class="bar">
+    <a class="icon-btn" id="portalBtn" href="../index.html" data-aria="portal">
+      <svg viewBox="0 0 24 24"><path d="M14.5 5 7.5 12l7 7"/></svg>
+    </a>
+    <button class="icon-btn" id="homeBtn" type="button" data-aria="home">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>
+    </button>
+    <button class="icon-btn" id="retryBtn" type="button" data-aria="retry">
+      <svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19.5 3.5v4.6h-4.6"/></svg>
+    </button>
+    <span class="bar-space"></span>
+    <button class="icon-btn" id="soundBtn" type="button" data-aria="sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24"><path class="fill" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="on" d="M15.5 9a4.200 4.200 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="m15.5 9.5 5 5m0-5-5 5"/></svg>
+    </button>
+    <button class="lang" id="langBtn" type="button" aria-label="日本語 / English"><span data-l="ja">JP</span><span data-l="en">EN</span></button>
+  </header>
+
+  <!-- ホーム -->
+  <main class="screen home" id="home">
+    <h1 class="logo" aria-label="BONSAI TRIM!! 盆栽カット道場">
+      <svg viewBox="0 0 620 170" aria-hidden="true">
+        <g class="logo-en" text-anchor="middle"><text x="316" y="94" class="sh">BONSAI TRIM!!</text><text x="310" y="88">BONSAI TRIM!!</text></g>
+        <rect x="150" y="112" width="320" height="50" rx="25" class="plate"/>
+        <text x="310" y="147" text-anchor="middle" class="logo-ja">盆栽カット道場</text>
+      </svg>
+    </h1>
+    <p class="total"><span data-t="total"></span><b id="totalNum">0</b></p>
+    <div class="stages" id="stages"></div>
+  </main>
+
+  <!-- ゲーム -->
+  <main class="screen game" id="game">
+    <div class="info">
+      <div class="stage-name"><b id="gName"></b><small id="gSub"></small></div>
+      <div class="cuts" id="cuts" role="status"></div>
+    </div>
+    <div class="cv-wrap" id="cvWrap"><canvas id="cv"></canvas><div class="toast" id="toast" role="status"></div></div>
+    <div class="chips" id="chips"></div>
+    <button class="btn red done" id="doneBtn" type="button" data-t="done"></button>
+  </main>
+
+  <!-- 結果 -->
+  <main class="screen result" id="result">
+    <div class="master"><canvas id="master" width="360" height="360" aria-hidden="true"></canvas><p class="bubble" id="comment"></p></div>
+    <canvas class="card" id="card" width="1080" height="1350" role="img"></canvas>
+    <div class="score">
+      <div class="score-top"><span class="verdict" id="verdict"></span><span class="num"><b id="scoreNum">0</b><small>/100</small></span></div>
+      <div class="axes" id="axes"></div>
+      <p class="unlock" id="unlock"></p>
+    </div>
+    <div class="mei"><label for="meiInput" data-t="mei"></label><input id="meiInput" type="text" maxlength="18" autocomplete="off" spellcheck="false" enterkeyhint="done"></div>
+    <div class="actions">
+      <button class="btn yellow" id="saveBtn" type="button" data-t="save"></button>
+      <button class="btn white" id="againBtn" type="button" data-t="again"></button>
+      <button class="btn green" id="nextBtn" type="button"></button>
+    </div>
+  </main>
+
+  <div class="pop" id="pop" hidden><button type="button" id="popBody"></button></div>
+
+  <noscript>JavaScript を有効にしてください。 / Please enable JavaScript.</noscript>
+  <script src="data.js"></script>
+  <script src="draw.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
