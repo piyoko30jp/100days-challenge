@@ -270,6 +270,9 @@ h1 span {
   backdrop-filter: blur(3px);
 }
 
+/* 図鑑はリザルト画面からも開くので、必ず手前に出す */
+#dexModal { z-index: 20; }
+
 .modal.show { display: flex; animation: fadeIn .25s ease; }
 
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
