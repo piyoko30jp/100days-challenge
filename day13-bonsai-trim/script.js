@@ -70,6 +70,7 @@ const typeLabel = (k) => (save.lang === 'ja' ? `<b>${TYPES[k].ja}</b>` : `<b>${T
 let screen = 'home', G = null, R = null, timers = [];
 const later = (f, ms) => timers.push(setTimeout(f, ms));
 function show(name) {
+  $('loss').hidden = true;
   screen = name; document.body.dataset.screen = name;
   if (name !== 'result') { timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(countRaf); }
 }
@@ -201,10 +202,10 @@ function cut(b) {
   const L = save.lang;
   if (b.bad) {
     play('snip');
-    G.pops.push({ x: q[0], y: q[1] - 40, t: 0, s: T().snip, sub: fam.length > 1 ? `${T().combo} ×${fam.length}` : TYPES[b.kind][L], c: '#ffc93c' });
+    G.pops.push({ x: q[0], y: q[1] - 40, t: 0, s: T().snip, sub: fam.length > 1 ? `${T().combo} ×${fam.length}` : TYPES[b.kind][L], c: '#dfb44e' });
   } else {
     play('snip'); play('buzz'); G.shake = reduceMotion ? 0 : .45;
-    G.pops.push({ x: q[0], y: q[1] - 40, t: 0, s: T().oops, sub: '', c: '#ff5a45', bad: true });
+    G.pops.push({ x: q[0], y: q[1] - 40, t: 0, s: T().oops, sub: '', c: '#d63f28', bad: true });
     if (navigator.vibrate) navigator.vibrate(120);
   }
   renderGame(); dirty = true;
@@ -212,13 +213,19 @@ function cut(b) {
   if (!G.cuts) { G.over = true; later(finish, 1000); }
 }
 
+/* 採点。1本ごとの減点を積み上げるので、内訳の合計は必ず「100 − 点数」になる */
+const LOSS = { main: [13, 3], up: [4, 3], bar: [4, 3], cross: [2, 5], droop: [2, 5], inner: [2, 5] };
 function calcScore(tree) {
-  const n = tree.bads.length, left = tree.bads.filter((b) => !b.cut), lost = tree.mains.filter((b) => b.cut).length;
-  const messy = left.filter((b) => b.kind === 'up' || b.kind === 'bar').length, tangled = left.length - messy;
-  const trim = Math.round(50 * (n - left.length) / n);
-  const balance = Math.max(0, 30 - lost * 13 - messy * 4 - tangled * 2);
-  const space = Math.max(0, 20 - lost * 3 - tangled * 5 - messy * 3);
-  return { trim, balance, space, total: trim + balance + space, lost, left: left.length };
+  const n = tree.bads.length, left = tree.bads.filter((b) => !b.cut), cutMains = tree.mains.filter((b) => b.cut);
+  let trim = 50, balance = 30, space = 20, k = n;
+  const items = [...cutMains, ...left].map((b) => {
+    const [x, y] = LOSS[b.kind], bl = Math.min(balance, x), sl = Math.min(space, y);
+    let tl = 0;
+    if (b.bad) { k--; const next = Math.round(50 * k / n); tl = trim - next; trim = next; }
+    balance -= bl; space -= sl;
+    return { b, loss: [tl, bl, sl], sum: tl + bl + sl };
+  });
+  return { trim, balance, space, total: trim + balance + space, lost: cutMains.length, left: left.length, items };
 }
 
 function finish() {
@@ -227,7 +234,7 @@ function finish() {
   const score = calcScore(G.tree), high = score.total >= 90;
   G.marks = score.left > 0; G.bloomTo = high ? 1 : 0; dirty = true;
   if (high && !reduceMotion) for (let i = 0; i < 46; i++) {
-    const col = [...SPECIES[G.tree.st.sp].leaf, '#ffc93c', '#1aa39a', '#e8432e'];
+    const col = [...SPECIES[G.tree.st.sp].leaf, '#dfb44e', '#3d8b93', '#cb3a26'];
     G.parts.push({ x: Math.random() * VW, y: -Math.random() * 260, vx: (Math.random() - .5) * 60, vy: 90, r: 6 + Math.random() * 7, a: Math.random() * TAU, va: 5 * (Math.random() - .5), c: col[i % col.length], t: 0, life: 3.4, soft: true });
   }
   if (G.marks) toast(T().missed, 1300);
@@ -272,7 +279,7 @@ function paint() {
     c.globalAlpha = 1;
   });
   if (G.marks) tree.bads.filter((b) => !b.cut).forEach((b) => {
-    const e = b.pads[0]; c.strokeStyle = INK; c.lineWidth = 13; c.beginPath(); disc(c, e[0], e[1], 36); c.stroke(); c.strokeStyle = '#ff5a45'; c.lineWidth = 7; c.stroke();
+    const e = b.pads[0]; c.strokeStyle = INK; c.lineWidth = 13; c.beginPath(); disc(c, e[0], e[1], 36); c.stroke(); c.strokeStyle = '#d63f28'; c.lineWidth = 7; c.stroke();
   });
   if (G.aim) { const q = stumpPos(G.aim), g = G.aim.pl[G.aim.pl.length - 1][0] >= G.aim.root[0]; drawScissors(c, q[0] + (g ? 26 : -26), q[1] + 26, 1.05, .42, g ? -Math.PI * .75 : -Math.PI * .25); }
   G.snips.forEach((n) => { const o = n.t < .09 ? .5 - n.t * 5 : .05, g = n.rot > 1.5; c.globalAlpha = Math.min(1, (.4 - n.t) * 6); drawScissors(c, n.x + (g ? 26 : -26), n.y + 26, 1.25, o, g ? -Math.PI * .75 : -Math.PI * .25); c.globalAlpha = 1; });
@@ -330,6 +337,10 @@ function renderResult() {
   $('scoreNum').textContent = R.score.total;
   $('axes').innerHTML = [['trim', 50], ['balance', 30], ['space', 20]].map(([k, m], i) => `<div class="axis ${k}"><span>${T().axes[i]}</span><i><b style="width:${R.score[k] / m * 100}%"></b></i><em>${R.score[k]}/${m}</em></div>`).join('');
   $('unlock').textContent = R.fresh >= 0 ? T().newStage : '';
+  const it = R.score.items, minus = 100 - R.score.total;
+  $('lossBtn').disabled = !it.length;
+  $('lossBtn').innerHTML = it.length ? `<span>${T().loss}</span><b>−${minus}</b><em>${T().look}</em>` : `<span>${T().noLoss}</span>`;
+  renderLoss();
   $('nextBtn').textContent = nextIndex() >= 0 ? T().next : T().list;
   $('card').setAttribute('aria-label', `${T().cert} ${R.mei} ${R.score.total}`);
   drawCard($('card'), R);
@@ -353,6 +364,28 @@ $('saveBtn').onclick = () => {
 $('againBtn').onclick = () => { play('tap'); startStage(R.i); };
 $('nextBtn').onclick = () => { play('tap'); const n = nextIndex(); if (n >= 0) startStage(n); else goHome(); };
 
+/* 減点ポイント：木に番号を付け、1本ずつ理由と点数を見せる */
+function renderLoss() {
+  if (!R) return;
+  const L = save.lang, c = $('lossCv').getContext('2d'), it = R.score.items;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, VW, VH);
+  drawBack(c, R.tree.st); drawTree(c, R.tree, { bloom: 0 });
+  it.forEach(({ b }) => { if (!b.bad) { c.globalAlpha = .45; drawBranch(c, R.tree.st, b, 0); c.globalAlpha = 1; } });
+  it.forEach(({ b }, i) => {
+    const [x, y] = b.pads[0], col = b.bad ? '#cb3a26' : '#23508c';
+    [[13, INK], [8, '#fffdf7']].forEach(([w, k]) => { c.beginPath(); disc(c, x, y, 25); c.lineWidth = w; c.strokeStyle = k; c.stroke(); });
+    c.beginPath(); disc(c, x, y, 25); c.fillStyle = col; c.fill();
+    popText(c, String(i + 1), x, y + 12, 34, '#fffdf7', { lw: 0 });
+  });
+  $('lossTitle').textContent = `${T().loss} −${100 - R.score.total}`;
+  $('lossClose').setAttribute('aria-label', T().close);
+  $('lossList').innerHTML = it.map(({ b, loss, sum }, i) => `<li class="${b.kind}"><i>${i + 1}</i><div><b>${b.bad ? `${TYPES[b.kind][L]}<small>${T().left}</small>` : T().keyCut}</b><p>${WHY[b.kind][L]}</p><span>${loss.map((v, k) => (v ? `${T().axes[k]} −${v}` : '')).filter(Boolean).join('　')}</span></div><em>−${sum}</em></li>`).join('');
+}
+$('lossBtn').onclick = () => { play('tap'); $('loss').hidden = false; $('lossList').scrollTop = 0; $('lossClose').focus(); };
+const closeLoss = () => { $('loss').hidden = true; };
+$('lossClose').onclick = closeLoss;
+$('loss').onclick = (e) => { if (e.target === $('loss')) closeLoss(); };
+
 /* ===== 共通ボタン ===== */
 function goHome() { show('home'); renderHome(); }
 $('homeBtn').onclick = () => { play('tap'); goHome(); };
@@ -365,7 +398,7 @@ $('chips').onclick = (e) => {
 let popKind = null;
 const renderPop = () => { if (popKind) $('popBody').innerHTML = icon(popKind) + typeLabel(popKind); };
 $('pop').onclick = () => { $('pop').hidden = true; };
-addEventListener('keydown', (e) => { if (e.key === 'Escape') $('pop').hidden = true; });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('pop').hidden = true; closeLoss(); } });
 
 function applyLang() {
   document.documentElement.lang = save.lang; document.title = T().title;

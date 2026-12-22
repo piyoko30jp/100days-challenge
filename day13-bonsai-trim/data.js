@@ -5,7 +5,7 @@ const TEXT = {
     title: '盆栽カット道場 | BONSAI TRIM!!',
     portal: '作品一覧へ', home: 'ステージ選択', retry: 'やり直す', sound: '効果音',
     total: '合計', done: '完成！', mei: '銘', save: '鑑定書を保存', again: 'もう一度', next: '次へ', list: '一覧へ',
-    clear: '合格', fail: 'もう一歩', far: '修行中', newStage: '新ステージ解放！', start: 'いらない枝をチョキン！',
+    clear: '合格', fail: 'もう一歩', far: '修行中', loss: '減点ポイント', noLoss: '減点なし！', look: '見る', left: '切り残し', keyCut: '大事な枝を切った', close: '閉じる', newStage: '新ステージ解放！', start: 'いらない枝をチョキン！',
     snip: 'チョキン！', oops: '大事な枝！', combo: 'まとめ切り！', allDone: 'スッキリ！', missed: '切り残し',
     cond: { clears: '合格', total: '合計' },
     axes: ['剪定', '樹形', '余白'],
@@ -15,7 +15,7 @@ const TEXT = {
     title: 'BONSAI TRIM!! | 盆栽カット道場',
     portal: 'All works', home: 'Stages', retry: 'Retry', sound: 'Sound',
     total: 'TOTAL', done: 'DONE', mei: 'NAME', save: 'SAVE CARD', again: 'RETRY', next: 'NEXT', list: 'STAGES',
-    clear: 'CLEAR', fail: 'SO CLOSE', far: 'NOT YET', newStage: 'NEW STAGE!', start: 'Snip the odd ones!',
+    clear: 'CLEAR', fail: 'SO CLOSE', far: 'NOT YET', loss: 'POINTS LOST', noLoss: 'NO POINTS LOST!', look: 'VIEW', left: 'missed', keyCut: 'Key branch cut', close: 'Close', newStage: 'NEW STAGE!', start: 'Snip the odd ones!',
     snip: 'SNIP!', oops: 'KEY BRANCH!', combo: 'COMBO!', allDone: 'ALL CLEAN!', missed: 'MISSED',
     cond: { clears: 'CLEAR', total: 'TOTAL' },
     axes: ['Trimming', 'Balance', 'Space'],
@@ -32,6 +32,16 @@ const TYPES = {
   inner: { ja: '懐枝',       en: 'Inner Branch',  sub: 'Futokoro-eda / 懐枝' },
 };
 const TYPE_ORDER = ['up', 'bar', 'cross', 'droop', 'inner'];
+
+/* 減点の理由 */
+const WHY = {
+  up:    { ja: '真上に伸びて、形を乱す', en: 'Shoots straight up, breaking the shape' },
+  bar:   { ja: '左右が同じ高さで、単調に見える', en: 'Same height on both sides looks stiff' },
+  cross: { ja: '主枝と交わって、ごちゃつく', en: 'Crosses a key branch and looks messy' },
+  droop: { ja: '下に垂れて、勢いがなくなる', en: 'Hangs down and loses energy' },
+  inner: { ja: '幹のそばで混み合い、風が通らない', en: 'Crowds the trunk and blocks the air' },
+  main:  { ja: '形をつくる太い枝。残すのが正解', en: 'It shapes the tree. Keep it!' },
+};
 
 /* 師匠コメント */
 const COMMENTS = {
@@ -63,8 +73,8 @@ const RANKS = [
    n: 出るマスの数 / spare: 余裕カット数 / kids: カンヌキ枝に生える立ち枝の数 / tell: 若枝の見分けやすさ */
 const STAGES = [
   {
-    ja: '黒松', jaSub: '直幹', en: 'Black Pine', enSub: 'Formal Upright · Chokkan', sp: 'pine', sun: '#ffc93c', accent: '#e8432e',
-    pot: { x: 360, y: 668, w: 270, h: 84, c: '#2f4fb5', c2: '#f7f0dc', pat: 'wave' },
+    ja: '黒松', jaSub: '直幹', en: 'Black Pine', enSub: 'Formal Upright · Chokkan', sp: 'pine', bg: { sky: ['#6f9dbd', '#cfe0df', '#f7ecd2'], sun: [520, 205, 62], fuji: [250, 300, 1.05, '#7ea3bd', '#fbf6ea'], wave: ['#8fb2c4', '#eef1e6'] }, accent: '#cb3a26',
+    pot: { x: 360, y: 668, w: 270, h: 84, c: '#23508c', c2: '#f6f0e0', pat: 'wave' },
     trunks: [{ p: [[360, 680], [357, 520], [363, 350], [360, 190]], w: [48, 11], pad: [360, 172, 96, 50] }],
     mains: [
       [0, .27, [[-70, -8], [-178, 10]], 24, [-172, -4, 92, 38]],
@@ -84,8 +94,8 @@ const STAGES = [
     mei: [['疾風の黒松', 'Gale of Pine'], ['若武者の松', 'Young Samurai Pine'], ['寝ぐせ松', 'Bed-Head Pine']],
   },
   {
-    ja: 'もみじ', jaSub: '模様木', en: 'Maple', enSub: 'Informal Upright · Moyōgi', sp: 'maple', sun: '#59d0c8', accent: '#1aa39a',
-    pot: { x: 355, y: 668, w: 280, h: 78, c: '#ffc93c', c2: '#e8432e', pat: 'check' },
+    ja: 'もみじ', jaSub: '模様木', en: 'Maple', enSub: 'Informal Upright · Moyōgi', sp: 'maple', bg: { sky: ['#e2bd63', '#f0dba3', '#faf0d6'], torii: [505, 330, 1, '#dc8a68'], haze: '#fbf3dc', wave: ['#dfbe74', '#faf0d6'] }, accent: '#3d8b93',
+    pot: { x: 355, y: 668, w: 280, h: 78, c: '#2a3a58', c2: '#dfb44e', pat: 'check' },
     trunks: [{ p: [[350, 680], [412, 570], [330, 440], [400, 310], [352, 185]], w: [46, 10], pad: [350, 168, 86, 46] }],
     mains: [
       [0, .26, [[80, -22], [172, -12]], 23, [168, -20, 88, 42]],
@@ -104,8 +114,8 @@ const STAGES = [
     mei: [['紅蓮もみじ', 'Crimson Flame'], ['夕焼け小町', 'Sunset Maple'], ['おてんば紅葉', 'Wild Red']],
   },
   {
-    ja: '梅', jaSub: '斜幹', en: 'Plum', enSub: 'Slanting · Shakan', sp: 'plum', sun: '#ffd95e', accent: '#ef5b8f',
-    pot: { x: 325, y: 668, w: 270, h: 84, c: '#1aa39a', c2: '#f7f0dc', pat: 'dots' },
+    ja: '梅', jaSub: '斜幹', en: 'Plum', enSub: 'Slanting · Shakan', sp: 'plum', bg: { sky: ['#1f3f70', '#3f6a99', '#9dbdcb'], sun: [215, 215, 72], sunC: '#f6e7b8', stars: 1, haze: 'rgba(246,231,184,.28)' }, accent: '#c04a6b',
+    pot: { x: 325, y: 668, w: 270, h: 84, c: '#b23a2a', c2: '#f3dc9a', pat: 'dots' },
     trunks: [{ p: [[285, 680], [330, 560], [400, 430], [450, 300], [500, 200]], w: [48, 10], pad: [502, 178, 78, 48] }],
     mains: [
       [0, .3, [[-80, -30], [-180, -26]], 23, [-182, -44, 88, 46]],
@@ -126,8 +136,8 @@ const STAGES = [
     mei: [['春一番', 'First Bloom'], ['香りの早咲き', 'Early Blossom'], ['つぼみ寝坊', 'Sleepy Bud']],
   },
   {
-    ja: '真柏', jaSub: '吹流し', en: 'Juniper', enSub: 'Windswept · Fukinagashi', sp: 'juniper', sun: '#ff8a5c', accent: '#2f4fb5',
-    pot: { x: 280, y: 668, w: 270, h: 80, c: '#e8432e', c2: '#ffc93c', pat: 'stripe' },
+    ja: '真柏', jaSub: '吹流し', en: 'Juniper', enSub: 'Windswept · Fukinagashi', sp: 'juniper', bg: { sky: ['#f2d3b0', '#f8ead0', '#dfe9e2'], sun: [505, 200, 66], wave: ['#4f86a6', '#edf2ea'], haze: '#fdf7ea' }, accent: '#23508c',
+    pot: { x: 280, y: 668, w: 270, h: 80, c: '#23508c', c2: '#f6f0e0', pat: 'stripe' },
     trunks: [{ p: [[235, 680], [235, 560], [290, 450], [385, 385], [490, 352]], w: [52, 11], pad: [555, 346, 96, 34] }],
     mains: [
       [0, .25, [[100, -14], [225, 4]], 22, [255, 0, 98, 32]],
@@ -147,8 +157,8 @@ const STAGES = [
     mei: [['風神の舞', 'Dance of the Wind God'], ['追い風', 'Tailwind'], ['むかい風', 'Headwind']],
   },
   {
-    ja: '姫リンゴ', jaSub: '実もの', en: 'Crabapple', enSub: 'Fruiting · Mimono', sp: 'apple', sun: '#ffb3a0', accent: '#d9352b', unlock: ['clears', 2],
-    pot: { x: 365, y: 668, w: 270, h: 88, c: '#f7f0dc', c2: '#2f4fb5', pat: 'wave' },
+    ja: '姫リンゴ', jaSub: '実もの', en: 'Crabapple', enSub: 'Fruiting · Mimono', sp: 'apple', bg: { sky: ['#f0b9c0', '#f8dcdc', '#fbf1e6'], fuji: [470, 330, .9, '#a9b9cf', '#fdf9f0'], petal: '#fdf6f2', haze: '#fdf3ee' }, accent: '#bf2f24', unlock: ['clears', 2],
+    pot: { x: 365, y: 668, w: 270, h: 88, c: '#f6f0e0', c2: '#23508c', pat: 'wave' },
     trunks: [{ p: [[372, 680], [330, 560], [385, 430], [355, 310], [370, 205]], w: [48, 11], pad: [370, 182, 100, 54] }],
     mains: [
       [0, .28, [[-80, -34], [-172, -40]], 23, [-168, -56, 88, 46]],
@@ -168,8 +178,8 @@ const STAGES = [
     mei: [['宝玉りんご', 'Ruby Harvest'], ['ほっぺ姫', 'Rosy Cheeks'], ['すっぱ娘', 'Sour Princess']],
   },
   {
-    ja: '寄せ植え', jaSub: '小さな森', en: 'Little Forest', enSub: 'Group Planting · Yose-ue', sp: 'forest', sun: '#8fdcf2', accent: '#3f9b3b', unlock: ['clears', 4],
-    pot: { x: 372, y: 672, w: 540, h: 52, c: '#e8432e', c2: '#f7f0dc', pat: 'check' },
+    ja: '寄せ植え', jaSub: '小さな森', en: 'Little Forest', enSub: 'Group Planting · Yose-ue', sp: 'forest', bg: { sky: ['#a9c3b4', '#dbe5d0', '#f7f0dc'], pagoda: [545, 330, 1.05, '#c98f7c'], sun: [175, 200, 50], haze: '#f6f3e2', hill: '#b9c492' }, accent: '#6f8a3c', unlock: ['clears', 4],
+    pot: { x: 372, y: 672, w: 540, h: 52, c: '#2a3a58', c2: '#dfb44e', pat: 'check' },
     trunks: [
       { p: [[370, 684], [378, 500], [366, 330], [372, 195]], w: [36, 9], pad: [372, 172, 90, 52] },
       { p: [[262, 684], [258, 540], [243, 410], [250, 315]], w: [27, 8], pad: [248, 292, 74, 44] },
@@ -196,8 +206,8 @@ const STAGES = [
     mei: [['妖精の森', 'Fairy Grove'], ['木もれ日の道', 'Sunbeam Trail'], ['迷いの森', 'Lost Woods']],
   },
   {
-    ja: '懸崖', jaSub: '崖の松', en: 'Cliff Pine', enSub: 'Cascade · Kengai', sp: 'cascade', sun: '#ffc93c', accent: '#2f4fb5', unlock: ['total', 500],
-    pot: { x: 205, y: 335, w: 170, h: 165, c: '#1aa39a', c2: '#ffc93c', pat: 'wave', tall: true },
+    ja: '懸崖', jaSub: '崖の松', en: 'Cliff Pine', enSub: 'Cascade · Kengai', sp: 'cascade', bg: { sky: ['#2f6592', '#a9c7cf', '#f6e8cc'], fuji: [400, 270, 1.15, '#d98468', '#fdf6ea'], haze: '#f8efdc', wave: ['#7fa8bd', '#eef1e6'] }, accent: '#23508c', unlock: ['total', 500],
+    pot: { x: 205, y: 335, w: 170, h: 165, c: '#6f9f95', c2: '#f6f0e0', pat: 'wave', tall: true },
     trunks: [{ p: [[205, 348], [250, 240], [365, 222], [445, 330], [492, 470], [552, 640]], w: [50, 11], pad: [562, 672, 64, 34] }],
     mains: [
       [0, .2, [[-30, -60], [20, -130]], 22, [28, -146, 96, 42]],
@@ -220,8 +230,8 @@ const STAGES = [
     mei: [['龍の滝', 'Dragon Falls'], ['崖っぷち翁', 'Cliffhanger'], ['すべり台', 'The Slide']],
   },
   {
-    ja: '苔玉', jaSub: '双幹・草もの', en: 'Kokedama', enSub: 'Moss Ball · Twin Trunk (Sōkan)', sp: 'moss', sun: '#c9b6f2', accent: '#7a5bd0', unlock: ['total', 620],
-    pot: { x: 362, y: 640, ball: 98, c: '#ffc93c', c2: '#2f4fb5' },
+    ja: '苔玉', jaSub: '双幹・草もの', en: 'Kokedama', enSub: 'Moss Ball · Twin Trunk (Sōkan)', sp: 'moss', bg: { sky: ['#2a4a7c', '#6683ab', '#d9b8c4'], sun: [525, 215, 68], sunC: '#f6e7b8', stars: 1, petal: '#f4cfd6' }, accent: '#23508c', unlock: ['total', 620],
+    pot: { x: 362, y: 640, ball: 98, c: '#b23a2a', c2: '#2a2f42' },
     trunks: [
       { p: [[338, 600], [298, 470], [330, 335], [298, 215]], w: [34, 9], pad: [296, 192, 86, 46] },
       { p: [[386, 600], [442, 490], [426, 385], [474, 305]], w: [28, 8], pad: [482, 284, 74, 40] },
