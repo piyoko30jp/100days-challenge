@@ -4,149 +4,115 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f3f6f8">
-  <meta name="description" content="仕事で使えるプロンプトを、7つの要素に沿ってブラウザだけで組み立てるツール。">
-  <title>ビジネス・プロンプト設計スタジオ | Business Prompt Studio</title>
-  <link rel="stylesheet" href="style.css?v=1">
+  <meta name="description" content="質問に答えるだけで、仕事で使えるAIへの依頼文（プロンプト）ができあがるツール。">
+  <title>ビジネス・プロンプト設計スタジオ</title>
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
-<body data-pane="make">
+<body data-view="pick">
   <header class="top">
-    <a class="back" href="../index.html" data-aria="back">
+    <a class="icon-btn" id="back" href="../index.html" aria-label="作品一覧へ戻る">
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5 7.500 12l7 7"/></svg>
     </a>
-    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
-      <rect x="1.500" y="1.500" width="29" height="29" rx="7" class="m-bg"/>
-      <path d="M8 10h9M8 16h16M8 22h6" class="m-ln"/>
-      <circle cx="22.500" cy="10" r="2.500" class="m-dot"/>
-    </svg>
-    <h1><span data-t="appName"></span><small data-t="appSub"></small></h1>
-    <button class="btn ghost my-btn" id="myBtn" type="button">
+    <h1>ビジネス・プロンプト設計スタジオ</h1>
+    <button class="btn" id="boxBtn" type="button">
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"/></svg>
-      <span class="my-label" data-t="myTemplates"></span><b id="myCount">0</b>
+      <span>作ったプロンプト</span><b id="boxCount">0</b>
     </button>
-    <div class="lang" role="group" aria-label="Language / 言語">
-      <button type="button" data-lang="ja" aria-label="日本語">JP</button>
-      <button type="button" data-lang="en" aria-label="English">EN</button>
-    </div>
   </header>
 
-  <main class="layout">
-    <!-- 左：組み立てフォーム -->
-    <div class="make" id="paneMake">
-      <section class="card" aria-labelledby="h1">
-        <h2 id="h1"><i>1</i><span data-t="step1"></span></h2>
-        <div class="cats" id="cats" role="group" data-aria="cats"></div>
-        <div class="scenes" id="scenes" role="group" data-aria="scenes"></div>
-      </section>
+  <nav class="steps" aria-label="手順">
+    <ol>
+      <li><button type="button" data-step="pick"><i>1</i>選ぶ</button></li>
+      <li><button type="button" data-step="fill"><i>2</i>質問に答える</button></li>
+      <li><button type="button" data-step="result"><i>3</i>コピーして使う</button></li>
+    </ol>
+  </nav>
 
-      <div class="fill">
-        <div class="varbar">
-          <span class="var-to"><span data-t="varTo"></span><b id="varTarget"></b></span>
-          <div class="var-list" id="varList" role="group" data-aria="vars"></div>
+  <main>
+    <!-- 1 選ぶ -->
+    <section class="pick" id="pick">
+      <h2 tabindex="-1">AIに何を手伝ってもらいますか？</h2>
+      <p class="lead">1つ選んで質問に答えると、AIへの依頼文（プロンプト）ができあがります。</p>
+      <div class="tiles" id="tiles"></div>
+    </section>
+
+    <div class="work">
+      <!-- 2 質問に答える -->
+      <section class="card fill" aria-labelledby="fillTitle">
+        <div class="fill-head">
+          <h2 id="fillTitle" tabindex="-1"></h2>
+          <button type="button" class="link" id="change">別のものを選ぶ</button>
         </div>
+        <p class="lead">わかるところだけで大丈夫です。空欄は依頼文に入りません。</p>
+        <button type="button" class="btn sample" id="sample">入力例を入れて試す</button>
+        <div id="asks"></div>
 
-        <section class="card" aria-labelledby="h2">
-          <h2 id="h2"><i>2</i><span data-t="step2"></span></h2>
-          <div id="fields"></div>
-        </section>
-
-        <section class="card" aria-labelledby="h3">
-          <h2 id="h3"><i>3</i><span data-t="step3"></span></h2>
-
-          <div class="field" id="box-format">
-            <div class="group-label" id="lb-formats"><span data-t="f_format"></span><small data-t="multi"></small></div>
-            <div class="chips" id="formats" role="group" aria-labelledby="lb-formats"></div>
-            <label class="sub-label" for="f-format" data-t="formatNote"></label>
-            <textarea id="f-format" data-f="format" rows="3"></textarea>
-          </div>
-
-          <div class="field" id="box-rules">
-            <div class="group-label" id="lb-tones"><span data-t="tone"></span><small data-t="multi"></small></div>
-            <div class="chips" id="tones" role="group" aria-labelledby="lb-tones"></div>
-            <label class="sub-label" for="f-rules" data-t="f_rules"></label>
-            <textarea id="f-rules" data-f="rules" rows="3"></textarea>
-          </div>
-
+        <details id="detail">
+          <summary><span>もっと細かく決める</span><small>おすすめの設定が入っているので、そのままでも使えます</small></summary>
           <div class="field">
-            <div class="group-label" id="lb-opts"><span data-t="finish"></span></div>
+            <div class="q" id="lb-tones">話し方</div>
+            <div class="chips" id="tones" role="group" aria-labelledby="lb-tones"></div>
+          </div>
+          <div class="field">
+            <div class="q" id="lb-formats">答えの形</div>
+            <div class="chips" id="formats" role="group" aria-labelledby="lb-formats"></div>
+          </div>
+          <div class="field">
+            <div class="q" id="lb-opts">追加のお願い</div>
             <div class="opts" id="opts" role="group" aria-labelledby="lb-opts"></div>
           </div>
-        </section>
-      </div>
-      <p class="privacy" data-t="privacy"></p>
-    </div>
+          <div id="fields"></div>
+        </details>
+        <button type="button" class="btn quiet" id="reset">この入力を最初からやり直す</button>
+      </section>
 
-    <!-- 右：プレビュー -->
-    <section class="check" id="paneCheck" aria-labelledby="h4">
-      <div class="sheet">
-        <div class="sheet-head">
-          <h2 id="h4" data-t="preview"></h2>
-          <label class="switch"><input type="checkbox" id="manual" role="switch"><span class="track"></span><span data-t="manual"></span></label>
-        </div>
-
-        <div class="notice" id="notice" hidden>
-          <span data-t="stale"></span>
-          <button type="button" class="link" id="rebuild" data-t="rebuild"></button>
-        </div>
-
-        <div class="paper">
-          <pre id="out" tabindex="0" data-aria="preview"></pre>
-          <textarea id="edit" data-aria="preview" spellcheck="false" hidden></textarea>
-        </div>
-
-        <div class="left-vars" id="leftVars" hidden>
-          <span id="leftLabel"></span><div id="leftList"></div>
-        </div>
-
-        <!-- 図面の表題欄に見立てた計測エリア -->
-        <div class="plate">
+      <!-- 3 コピーして使う -->
+      <section class="result" aria-labelledby="resultTitle">
+        <div class="card sheet">
+          <h2 id="resultTitle" tabindex="-1">できたプロンプト</h2>
+          <p class="lead">コピーして、いつも使っているチャットAIの入力欄に貼り付けてください。</p>
+          <button class="btn primary big" id="copy" type="button">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.500" y="8.500" width="11" height="11" rx="2"/><path d="M15.500 8.500v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>
+            コピーする
+          </button>
           <div class="meter">
-            <div class="meter-top"><span data-t="quality"></span><strong id="score">0%</strong></div>
-            <div class="segs" id="segs" role="group" data-aria="segs"></div>
+            <div class="meter-top"><span>完成度</span><div class="bar"><i id="bar"></i></div><strong id="score">0%</strong></div>
             <p id="advice" aria-live="polite"></p>
           </div>
-          <dl>
-            <div><dt data-t="chars"></dt><dd id="chars">0</dd></div>
-            <div><dt data-t="tokens"></dt><dd id="tokens">0</dd></div>
-          </dl>
+          <div class="notice" id="notice" hidden>
+            <span>書き直した文章を残しているため、質問の変更は入っていません。</span>
+            <button type="button" class="link" id="rebuild">質問の答えから作り直す</button>
+          </div>
+          <pre id="out" tabindex="0" aria-label="できたプロンプト"></pre>
+          <textarea id="edit" aria-label="できたプロンプト（編集中）" spellcheck="false" hidden></textarea>
+          <div class="foot">
+            <span id="stats"></span>
+            <div>
+              <button class="btn" id="manual" type="button"></button>
+              <button class="btn" id="save" type="button">保存する</button>
+              <button class="btn" id="download" type="button">ファイル(.md)で保存</button>
+            </div>
+          </div>
         </div>
-
-        <div class="actions">
-          <button class="btn primary" id="copy" type="button">
-            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.500" y="8.500" width="11" height="11" rx="2"/><path d="M15.500 8.500v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>
-            <span data-t="copy"></span>
-          </button>
-          <button class="btn" id="download" type="button"><span data-t="download"></span></button>
-          <button class="btn" id="save" type="button"><span data-t="save"></span></button>
-          <button class="btn quiet" id="reset" type="button"><span data-t="reset"></span></button>
-        </div>
-      </div>
-    </section>
+      </section>
+    </div>
   </main>
 
-  <nav class="tabs" data-aria="tabs">
-    <button type="button" data-go="make"><span data-t="tabMake"></span></button>
-    <button type="button" data-go="check"><span data-t="tabCheck"></span><b id="tabScore"></b></button>
-  </nav>
+  <div class="next"><button class="btn primary big" id="next" type="button">できたプロンプトを見る</button></div>
 
   <dialog id="dlg" aria-labelledby="dlgTitle">
     <div class="dlg-head">
-      <h2 id="dlgTitle" data-t="myTemplates"></h2>
-      <button class="back" id="dlgClose" type="button" data-aria="close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <h2 id="dlgTitle">作ったプロンプト</h2>
+      <button class="icon-btn" id="dlgClose" type="button" aria-label="閉じる"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
-    <form id="saveForm">
-      <label for="tplName" data-t="tplName"></label>
-      <div class="save-row">
-        <input id="tplName" type="text" maxlength="60" autocomplete="off" required>
-        <button class="btn primary" type="submit" data-t="saveDo"></button>
-      </div>
-    </form>
-    <ul id="tplList"></ul>
-    <p class="empty" id="tplEmpty" data-t="tplEmpty"></p>
+    <p class="lead">コピーしたプロンプトは、自動でここに残ります。保存先はこのブラウザの中だけで、外部には送信されません。</p>
+    <ul id="boxList"></ul>
+    <p class="empty" id="boxEmpty">まだありません。プロンプトを作ってコピーすると、ここに並びます。</p>
   </dialog>
 
-  <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button type="button" id="toastUndo" data-t="undo"></button></div>
+  <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button type="button" id="toastBtn"></button></div>
 
-  <script src="data.js?v=1"></script>
-  <script src="script.js?v=1"></script>
+  <script src="data.js?v=2"></script>
+  <script src="script.js?v=2"></script>
 </body>
 </html>
