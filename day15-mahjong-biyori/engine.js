@@ -104,7 +104,8 @@ const Engine = (() => {
   };
 
   // shanten：-1 アガリ / 0 あと1枚 / 1 あと2枚… groups：いちばんゴールに近い分け方
-  const analyze = list => {
+  // made：鳴いてできあがっている組の数
+  const analyze = (list, made = 0) => {
     let mix = [{ m: 0, p: 0, t: 0, g: [] }];
     for (const suit of SUITS) {
       const c = Array(suit === 'z' ? 7 : 9).fill(0);
@@ -119,9 +120,13 @@ const Engine = (() => {
     }
     let out = null;
     for (const x of mix) {
-      const shanten = 8 - 2 * x.m - Math.min(x.t, 4 - x.m) - x.p;
+      const m = Math.min(4, x.m + made), t = Math.min(x.t, 4 - m);
+      // まだ1枚もない組の数が、余っている牌より多いときは、その分だけ遠い
+      const seeds = x.g.filter(g => g.length === 1).length + x.t - t, empty = 5 - m - t - x.p;
+      const shanten = 8 - 2 * m - t - x.p + Math.max(0, empty - seeds);
       if (!out || shanten < out.shanten) out = { shanten, groups: x.g };
     }
+    if (made) return out;
     // 七対子の方が近ければそちらを使う
     const kinds = [...new Set(sort(list))], count = t => list.filter(x => x === t).length;
     const pairs = kinds.filter(t => count(t) > 1).length;
@@ -132,34 +137,104 @@ const Engine = (() => {
     return out;
   };
 
-  // 14枚から捨てる牌のおすすめ。ゴールが遠のかず、役に立つ牌がいちばん多く残るもの
-  const bestDiscard = (hand, river) => {
-    const seen = t => hand.filter(x => x === t).length + river.filter(x => x === t).length;
-    const all = [...new Set(hand)].map(t => { const rest = without(hand, [t]); return { t, rest, s: analyze(rest).shanten }; });
+  // ---- 役 ----
+  // 前提：東場・自分は南家。役になる文字は東南白發中
+  const isHonor = t => t[1] === 'z', isEnd = t => isHonor(t) || t[0] === '1' || t[0] === '9';
+  const isYakuTile = t => isHonor(t) && '12567'.includes(t[0]);
+  const HAN = { iipeikou: 1, sanshoku: 2, ittsu: 2, chanta: 2, chiitoi: 2, toitoi: 2, sanankou: 2, doukou: 2, honroutou: 2, shousangen: 2, honitsu: 3, chinitsu: 6, suuankou: 99, daisangen: 99 };
+
+  // hand：アガリ牌を含む手の中の牌 / melds：鳴いた組 / 戻り値は役の名前の配列（なければ空）
+  const yakuOf = ({ hand, melds = [], win, tsumo = false, riichi = false }) => {
+    const all = [...hand, ...melds.flat()], closed = !melds.length, base = [];
+    if (closed && riichi) base.push('riichi');
+    if (closed && tsumo) base.push('tsumo');
+    if (!all.some(isEnd)) base.push('tanyao');
+    const suits = new Set(all.filter(t => !isHonor(t)).map(t => t[1]));
+    if (suits.size === 1) base.push(all.some(isHonor) ? 'honitsu' : 'chinitsu');
+    if (all.every(isEnd)) base.push('honroutou');
+    let best = null, top = -1;
+    for (const form of winForms(hand)) {
+      if (form.length === 7) {
+        best = [...base, 'chiitoi']; top = 0;
+        continue;
+      }
+      const pair = form[form.length - 1], inner = form.slice(0, -1);
+      // アガリ牌がどの組に入ったかで、ピンフと暗刻の数が変わる
+      form.forEach((into, at) => {
+        if (!into.includes(win)) return;
+        const y = [...base], sets = [...inner, ...melds.map(sort)];
+        const runs = sets.filter(g => g[0] !== g[1]), trips = sets.filter(g => g[0] === g[1]).map(g => g[0]);
+        const has = (n, s) => runs.some(g => g[0] === n + s);
+        if (trips.some(isYakuTile)) y.push('yakuhai');
+        if (closed && runs.length === 4 && !isYakuTile(pair[0]) && at < inner.length
+          && ((into[0] === win && into[2][0] !== '9') || (into[2] === win && into[0][0] !== '1'))) y.push('pinfu');
+        if (closed && new Set(runs.map(g => g[0])).size < runs.length) y.push('iipeikou');
+        if ([1, 2, 3, 4, 5, 6, 7].some(n => [...'mps'].every(s => has(n, s)))) y.push('sanshoku');
+        if ([...'mps'].some(s => [1, 4, 7].every(n => has(n, s)))) y.push('ittsu');
+        if ([1, 2, 3, 4, 5, 6, 7, 8, 9].some(n => [...'mps'].every(s => trips.includes(n + s)))) y.push('doukou');
+        if (runs.length && [...sets, pair].every(g => g.some(isEnd))) y.push('chanta');
+        const hidden = inner.filter((g, i) => g[0] === g[1] && (tsumo || i !== at)).length;
+        if (hidden === 4) y.push('suuankou');
+        else {
+          if (trips.length === 4) y.push('toitoi');
+          if (hidden === 3) y.push('sanankou');
+        }
+        const dragons = trips.filter(t => isHonor(t) && t[0] > 4).length;
+        if (dragons === 3) y.push('daisangen');
+        if (dragons === 2 && isHonor(pair[0]) && pair[0][0] > 4) y.push('shousangen');
+        const han = y.reduce((sum, k) => sum + (HAN[k] || 1), 0);
+        if (han > top) { top = han; best = y; }
+      });
+    }
+    if (!best) return [];
+    const big = best.filter(k => HAN[k] === 99);
+    return big.length ? big : best;
+  };
+
+  // ---- 役まで考えたゴールまでの距離 ----
+  // 鳴いていなければリーチが使えるので形だけでよい。鳴いたら、作りやすい役（役牌・タンヤオ・トイトイ）のどれかを通る道で測る
+  const distance = (hand, melds = []) => {
+    if (!melds.length) return { ...analyze(hand), plan: null };
+    const made = melds.length, plans = [], count = t => hand.filter(x => x === t).length;
+    if (melds.some(g => isYakuTile(g[0]))) plans.push({ ...analyze(hand, made), plan: 'yakuhai' });
+    else for (const n of '12567') {
+      const t = n + 'z', c = Math.min(3, count(t));
+      const x = analyze(without(hand, Array(c).fill(t)), made + 1);
+      plans.push({ shanten: x.shanten + 3 - c, groups: c ? [Array(c).fill(t), ...x.groups] : x.groups, plan: 'yakuhai', aim: t });
+    }
+    if (!melds.flat().some(isEnd)) {
+      const x = analyze(hand.filter(t => !isEnd(t)), made);
+      plans.push({ shanten: x.shanten, groups: [...x.groups, ...sort(hand.filter(isEnd)).map(t => [t])], plan: 'tanyao' });
+    }
+    if (melds.every(g => g[0] === g[1])) {
+      const kinds = [...new Set(sort(hand))], m = made + kinds.filter(t => count(t) > 2).length, p = kinds.filter(t => count(t) === 2).length;
+      plans.push({ shanten: 8 - 2 * m - Math.min(p, 5 - m), plan: 'toitoi',
+        groups: kinds.flatMap(t => count(t) === 4 ? [[t, t, t], [t]] : [Array(count(t)).fill(t)]) });
+    }
+    // どの役にもつながらない鳴き方は、遠いものとして扱う
+    if (!plans.length) return { ...analyze(hand, made), shanten: 9, plan: null };
+    return plans.reduce((a, b) => b.shanten < a.shanten ? b : a);
+  };
+
+  // 捨てる牌のおすすめ。ゴールが遠のかず、役に立つ牌がいちばん多く残るもの。gone：見えている牌、ban：捨てられない牌
+  const bestDiscard = (hand, melds, gone, ban = []) => {
+    const seen = {};
+    for (const t of [...hand, ...melds.flat(), ...gone]) seen[t] = (seen[t] || 0) + 1;
+    const all = [...new Set(hand)].filter(t => !ban.includes(t)).map(t => { const rest = without(hand, [t]); return { t, rest, s: distance(rest, melds).shanten }; });
+    if (!all.length) return null;
     const min = Math.min(...all.map(x => x.s));
     return all.filter(x => x.s === min).map(x => ({
-      t: x.t, useful: ALL.reduce((sum, d) => sum + (seen(d) < 4 && analyze([...x.rest, d]).shanten < min ? 4 - seen(d) : 0), 0)
+      t: x.t, s: x.s, useful: ALL.reduce((sum, d) => sum + ((seen[d] || 0) < 4 && distance([...x.rest, d], melds).shanten < min ? 4 - (seen[d] || 0) : 0), 0)
     })).sort((a, b) => b.useful - a.useful)[0];
   };
 
-  // 鳴かずに自分で引いてアガったときの役（このアプリで扱う役だけ）
-  const tsumoYaku = (hand, win, riichi) => {
-    const all = [...hand, win], honorYaku = t => '12567'.includes(t[0]) && t[1] === 'z';
-    const base = [...(riichi ? ['riichi'] : []), 'tsumo'];
-    if (all.every(t => t[1] !== 'z' && t[0] > 1 && t[0] < 9)) base.push('tanyao');
-    let best = [];
-    for (const g of winForms(all)) {
-      const y = [...base], runs = g.filter(x => meldType(x) === 'run'), pair = g[g.length - 1];
-      if (g.length === 7) y.push('chiitoi');
-      else {
-        if (g.some(x => x.length === 3 && x[0] === x[1] && honorYaku(x[0]))) y.push('yakuhai');
-        if (!runs.length) y.push('suuankou');
-        if (runs.length === 4 && !honorYaku(pair[0]) && runs.some(x => (x[0] === win && x[2][0] !== '9') || (x[2] === win && x[0][0] !== '1'))) y.push('pinfu');
-      }
-      if (y.length > best.length) best = y;
-    }
-    return best;
+  // 相手の捨て牌：手が遠のかない牌のうち、仲間のいない牌・端の牌から捨てる
+  const rivalDiscard = hand => {
+    const single = analyze(hand).groups.filter(g => g.length === 1).map(g => g[0]);
+    const lonely = single.length ? single : analyze(hand).groups.filter(g => g.length === 2).flat();
+    const worth = t => isHonor(t) ? (isYakuTile(t) ? 1 : 0) : 2 + Math.min(t[0] - 1, 9 - t[0]);
+    return (lonely.length ? lonely : hand).reduce((a, b) => worth(b) < worth(a) ? b : a);
   };
 
-  return { analyze, bestDiscard, tsumoYaku, ALL, parse, sort, next, without, meldType, splitMelds, winForms, waits, explainWin };
+  return { analyze, distance, bestDiscard, rivalDiscard, yakuOf, ALL, parse, sort, next, without, meldType, splitMelds, winForms, waits, explainWin };
 })();

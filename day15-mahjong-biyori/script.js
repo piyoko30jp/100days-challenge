@@ -1,5 +1,5 @@
 (() => {
-  const { parse, sort, without, meldType, waits, explainWin, analyze, bestDiscard, tsumoYaku } = Engine;
+  const { parse, sort, without, meldType, waits, explainWin, analyze, distance, bestDiscard, rivalDiscard, yakuOf } = Engine;
   const $ = (s, el = document) => el.querySelector(s);
   const main = $('#main');
   const KEY = 'mahjong-biyori-v1', SET = 5;
@@ -181,7 +181,7 @@
       }).join('')}
         <li><button type="button" class="step-card" data-go="4">
           <span class="mini">${parse('123m').map(t => tile(t)).join('')}</span>
-          <span><em class="tag">実際に遊ぶ${store.solo.game ? '・つづきから' : ''}</em><strong>ひとり麻雀</strong><em>${store.solo.wins ? `最短 ${store.solo.best}枚目でアガリ` : '毎回ちがう牌でアガリをめざす'}</em></span>
+          <span><em class="tag">実際に遊ぶ${store.solo.game ? '・つづきから' : ''}</em><strong>ひとり麻雀</strong><em>${store.solo.wins ? `最短 ${store.solo.best}巡目でアガリ` : 'ポン・チーもできる4人の卓'}</em></span>
           ${soloStamp()}</button></li></ul>
       <div class="home-more">
         ${store.miss.length ? `<button type="button" class="btn" data-act="review">まちがえた問題をおさらい（${store.miss.length}問）</button>` : ''}
@@ -207,7 +207,7 @@
   };
   const go = n => {
     if (!n) return home();
-    if (n === 4) return store.solo.game ? renderSolo() : newSolo();
+    if (n === 4) return store.solo.game ? renderTable() : newTable();
     if (sessions[n]) { cur = sessions[n]; render(); } else lesson(n);
   };
 
@@ -509,6 +509,14 @@
     }
     if (p.call) stage = `<div class="call">「リーチ！」</div>`;
     if (p.list) stage = `<ol class="recap">${p.list.map(x => `<li>${x}</li>`).join('')}</ol>`;
+    if (p.take) {
+      ready = intro.done;
+      const mine = parse(p.pair).map(t => tile(t)).join('');
+      stage = intro.done
+        ? `<div class="groups big"><div class="group good"><div class="row">${mine}${tile(p.take, 'win')}</div></div></div>`
+        : `<div class="take"><p>${p.word === 'チー' ? '左の人' : 'だれか'}が捨てた牌</p>${tile(p.take)}<p>あなたの牌</p><div>${mine}</div></div>`;
+      if (!ready) act = `<button type="button" class="btn primary" data-act="intro-take">「${p.word}！」と言う</button>`;
+    }
     const note = intro.note || p.note || '';
     show(`<div class="progress"><ol aria-hidden="true">${INTRO.map((_, i) => `<li class="${i < intro.at ? 'ok' : i === intro.at ? 'now' : ''}"></li>`).join('')}</ol><span>${intro.at + 1} / ${INTRO.length}</span></div>
       <div class="ask intro"><h1>${p.title}</h1><p>${p.text}</p></div>
@@ -552,130 +560,281 @@
     return `<svg class="table-art" viewBox="0 0 240 220" role="img" aria-label="4人で卓を囲んでいる絵"><rect x="45" y="35" width="150" height="150" rx="14" fill="#7f9667" stroke="#8a6a4c" stroke-width="7"/>${seat(0, '#b5675c')}${seat(90, '#a8977c')}${seat(180, '#8ba0b8')}${seat(270, '#c9a457')}<text x="120" y="201" font-size="12" fill="#fff" text-anchor="middle">自分</text></svg>`;
   };
 
-  // ---- ひとり麻雀 ----
-  // game：{ hand 13枚, draw 引いた牌, wall 山, river 捨てた牌, count 何枚目, state, note, warn, riichi, skip, hint }
-  // state：'toss' 捨てる番 / 'ask' リーチするか選ぶ / 'riichi' 引くだけ / 'win' / 'end' 山がなくなった
-  const SOLO_LUCK = .15;
-  let soloUndo = null;
-  const newSolo = () => {
+  // ---- ひとり麻雀（相手3人はコンピューター。牌を捨てるだけで、アガリはしない）----
+  // game：hand 手牌 / draw 引いた牌 / melds もらって作った組 / rivers 捨てた牌[自分,右,正面,左] / rivals 相手の手牌 / wall 山
+  // state：'toss' 捨てる番 / 'ask' リーチするか / 'watch' 見ているだけ / 'call' もらうか選ぶ / 'tsumo' アガれる / 'win' / 'end'
+  const SEATS = ['自分', '右の人', '正面の人', '左の人'];
+  const PLAN = { yakuhai: '役牌', tanyao: 'タンヤオ', toitoi: 'トイトイ' };
+  let undoData = null, timer = null;
+
+  const shout = word => {
+    const el = document.createElement('div');
+    el.className = 'shout'; el.textContent = word + '！'; el.setAttribute('aria-hidden', 'true');
+    $('.app').append(el);
+    setTimeout(() => el.remove(), 900);
+  };
+  const tableSave = () => { save(); renderTable(); };
+  const later = () => { clearTimeout(timer); timer = setTimeout(() => { timer = null; step(); }, store.solo.game.riichi ? 520 : 430); };
+
+  const newTable = () => {
     const all = Engine.ALL.flatMap(t => [t, t, t, t]);
-    let wall, hand, s;
-    // 「あと3枚」か「あと4枚」の配牌になるまで配り直す。ペアばかりの配牌は時間がかかるので避ける
-    const target = 2 + Math.floor(Math.random() * 2);
     const pairs = h => new Set(h.filter((t, i) => h.indexOf(t) !== i)).size;
-    do { wall = shuffle(all); hand = sort(wall.splice(0, 13)); s = analyze(hand).shanten; } while (s !== target || pairs(hand) > 3);
-    store.solo.game = { hand, wall, river: [], count: 0, note: '仲間がいない牌から捨てていきましょう' };
-    soloUndo = null;
-    soloDraw(true);
+    const target = 2 + Math.floor(Math.random() * 2);   // 「あと3枚」か「あと4枚」から始める
+    let wall, hand;
+    // ポン・チーを試しやすいよう、役になる文字のペアがあるか、2〜8が多い配牌にする
+    const callable = h => [...'12567'].some(n => h.filter(t => t === n + 'z').length === 2) || h.filter(t => t[1] !== 'z' && t[0] > 1 && t[0] < 9).length >= 10;
+    do { wall = shuffle(all); hand = sort(wall.splice(0, 13)); } while (analyze(hand).shanten !== target || pairs(hand) > 4 || !callable(hand));
+    const rivals = [0, 1, 2].map(() => wall.splice(0, 13));
+    store.solo.game = { hand, melds: [], rivals, rivers: [[], [], [], []], wall: wall.slice(0, 70), turn: 0, count: 0, note: '仲間がいない牌から捨てていきましょう' };
+    store.solo.games++;
+    undoData = null;
+    myDraw(true);
   };
-  const soloLeft = g => waits(g.hand).map(t => [t, 4 - [...g.hand, ...g.river].filter(x => x === t).length]);
-  const soloDraw = first => {
+
+  const gone = g => g.rivers.flat();
+  const full = g => g.draw ? [...g.hand, g.draw] : g.hand;
+  const furiten = g => g.passed || waits(g.hand).some(t => g.mine.includes(t));
+  const myWaits = g => waits(g.hand).map(t => ({
+    t, left: 4 - [...g.hand, ...g.melds.flat(), ...gone(g)].filter(x => x === t).length,
+    yaku: g.riichi || yakuOf({ hand: [...g.hand, t], melds: g.melds, win: t }).length > 0
+  }));
+
+  const myDraw = first => {
     const g = store.solo.game;
-    if (!g.wall.length) { g.state = 'end'; g.draw = null; return soloSave(); }
-    // 本番は他の3人の捨て牌でもアガれる。その分として、ほしい牌をときどき山の上へ持ってくる
-    if (Math.random() < SOLO_LUCK) {
-      const now = analyze(g.hand).shanten;
-      const i = g.wall.findIndex(t => analyze([...g.hand, t]).shanten < now);
-      if (i >= 0) g.wall.push(...g.wall.splice(i, 1));
-    }
-    g.draw = g.wall.pop(); g.count++; g.hint = null;
-    if (Engine.winForms([...g.hand, g.draw]).length) {
-      g.state = 'win';
-      const rec = store.solo;
-      g.record = rec.wins > 0 && g.count < rec.best;
-      rec.wins++; rec.best = Math.min(rec.best || 999, g.count);
-      soloUndo = null;
-      Sound.end();
+    g.mine = g.mine || [];     // 自分が捨てた牌の全記録（もらわれても残る）
+    if (!g.wall.length) { g.state = 'end'; g.draw = null; g.near = waits(g.hand).length > 0; return tableSave(); }
+    g.draw = g.wall.pop(); g.count++; g.turn = 0; g.hint = null; g.ban = []; g.offer = null; g.last = null;
+    if (!g.riichi) g.passed = false;
+    const done = Engine.winForms(full(g)).length > 0;
+    if (done && yakuOf({ hand: full(g), melds: g.melds, win: g.draw, tsumo: true, riichi: g.riichi }).length) {
+      g.state = 'tsumo'; g.warn = false; g.note = `${name(g.draw)}を引いて、そろいました！`;
+      Sound.ok();
+    } else if (g.riichi) {
+      g.state = 'watch';
+      later();
     } else {
-      g.state = g.riichi ? 'riichi' : 'toss';
-      if (!first && !g.warn) g.note = `${name(g.draw)}を引きました`;
-      if (g.riichi) g.note = 'リーチ中。はずれの牌は、そのまま捨てます';
+      g.state = 'toss';
+      if (!first) {
+        g.warn = done;
+        g.note = done ? '形はそろいましたが、役がないのでアガれません。役のある形に変えましょう' : `${name(g.draw)}を引きました。1枚捨てましょう`;
+      }
     }
-    soloSave();
+    tableSave();
   };
-  const soloSave = () => { save(); renderSolo(); };
+
+  // 時間で進む部分：リーチ中の自分のはずれ牌、相手3人の番
+  const step = () => {
+    const g = store.solo.game;
+    if (view !== 4 || !g || g.state !== 'watch') return;
+    if (g.turn === 0) {
+      if (g.draw) { g.rivers[0].push(g.draw); g.mine.push(g.draw); g.last = 0; g.draw = null; }
+      g.turn = 1;
+      later();
+      return tableSave();
+    }
+    if (g.turn > 3) return myDraw();
+    if (!g.wall.length) { g.state = 'end'; g.near = waits(g.hand).length > 0; return tableSave(); }
+    const rival = g.rivals[g.turn - 1];
+    rival.push(g.wall.pop());
+    const t = rivalDiscard(rival);
+    rival.splice(rival.indexOf(t), 1);
+    g.rivers[g.turn].push(t);
+    g.last = g.turn;
+    Sound.tap();
+    g.offer = offerFor(g, t);
+    if (g.offer) { g.state = 'call'; g.warn = false; } else { g.turn++; later(); }
+    tableSave();
+  };
+
+  // 相手の捨て牌 t に対してできること。役につながらない鳴きや、ゴールが遠くなる鳴きは声をかけない
+  const offerFor = (g, t) => {
+    const offer = { ron: false, pon: false, chi: [], text: '' };
+    if (Engine.winForms([...g.hand, t]).length) {
+      const has = yakuOf({ hand: [...g.hand, t], melds: g.melds, win: t, riichi: g.riichi }).length > 0;
+      if (has && !furiten(g)) { offer.ron = true; offer.text = `${name(t)}でそろいます！`; return offer; }
+      const why = has ? 'furiten' : 'noyaku';
+      if (!g.passed && !(g.told || []).includes(why)) {
+        g.told = [...(g.told || []), why];
+        offer.text = has ? '形はそろいますが、待っている牌を自分で捨てたことがあるので、人の牌ではアガれません（フリテン）。自分で引けばOKです'
+          : '形はそろいますが、役がないのでアガれません。リーチをしていれば、アガれました';
+        offer.info = true;
+        return offer;
+      }
+    }
+    if (g.riichi) return null;
+    const now = distance(g.hand, g.melds).shanten;
+    const after = (use, set, ban) => {
+      const rest = without(g.hand, use);
+      const best = rest.filter(x => !ban.includes(x)).map(x => distance(without(rest, [x]), [...g.melds, set])).sort((a, b) => a.shanten - b.shanten)[0];
+      return best && best.shanten <= now ? best : null;
+    };
+    const plans = [];
+    let near = false;
+    if (g.hand.filter(x => x === t).length >= 2) {
+      const x = after([t, t], [t, t, t], []);
+      if (x) { offer.pon = true; plans.push(x.plan); near = near || x.shanten < now; }
+    }
+    if (g.turn === 3 && t[1] !== 'z') {
+      for (const [a, b] of [[-2, -1], [-1, 1], [1, 2]]) {
+        const use = [Engine.next(t, a), Engine.next(t, b)];
+        if (use.some(x => x[0] < 1 || x.length > 2 || !g.hand.includes(x))) continue;
+        const ban = chiBan(t, use), x = after(use, sort([t, ...use]), ban);
+        if (x) { offer.chi.push(use); plans.push(x.plan); near = near || x.shanten < now; }
+      }
+    }
+    if (!offer.pon && !offer.chi.length) return null;
+    offer.near = near;
+    const aim = [...new Set(plans)].map(p => PLAN[p]).join('」か「');
+    offer.text = `${near ? 'もらうと1歩近づいて、' : 'もらうと、'}ねらう役は「${aim}」に。${g.melds.length ? '' : 'リーチは使えなくなります'}`;
+    return offer;
+  };
+  // チーした直後は、同じ牌や反対側の牌を捨てられない（食い替え）
+  const chiBan = (t, use) => {
+    const d = use.every(x => x[0] > t[0]) ? 3 : use.every(x => x[0] < t[0]) ? -3 : 0, n = +t[0] + d;
+    return d && n > 0 && n < 10 ? [t, n + t[1]] : [t];
+  };
+
+  const takeTile = (kind, i) => {
+    const g = store.solo.game;
+    if (g.state !== 'call') return;
+    const t = g.rivers[g.turn].pop(), use = kind === 'pon' ? [t, t] : g.offer.chi[i];
+    g.hand = without(g.hand, use);
+    g.melds.push(sort([t, ...use]));
+    g.ban = kind === 'pon' ? [] : chiBan(t, use);
+    g.state = 'toss'; g.turn = 0; g.draw = null; g.last = null; g.offer = null; g.hint = null;
+    g.note = `${kind === 'pon' ? 'ポン' : 'チー'}で1セット完成。いらない牌を1枚捨てましょう`;
+    undoData = null;
+    Sound.ok();
+    shout(kind === 'pon' ? 'ポン' : 'チー');
+    tableSave();
+  };
 
   const toss = t => {
     const g = store.solo.game;
     if (g.state !== 'toss') return;
-    soloUndo = JSON.stringify(g);
-    const all = [...g.hand, g.draw], before = analyze(all).shanten;
-    g.hand = sort(without(all, [t]));
-    g.draw = null; g.river.push(t); g.hint = null;
-    g.warn = analyze(g.hand).shanten > before;
-    if (g.warn) g.note = `${name(t)}を捨てて、ゴールが遠くなりました。「ひとつ戻す」でやり直せます`;
+    if ((g.ban || []).includes(t)) {
+      g.warn = true; g.note = 'チーした直後は、同じ順番に使える牌は捨てられません。ほかの牌をえらびましょう';
+      Sound.ng();
+      return tableSave();
+    }
+    undoData = JSON.stringify(g);
+    const before = distance(full(g), g.melds).shanten;
+    g.hand = sort(without(full(g), [t]));
+    g.draw = null; g.rivers[0].push(t); g.mine.push(t); g.last = 0; g.hint = null; g.ban = [];
+    g.warn = distance(g.hand, g.melds).shanten > before;
+    g.note = g.warn ? `${name(t)}を捨てて、ゴールが遠くなりました` : '';
     Sound.tap();
-    if (!g.skip && soloLeft(g).some(([, n]) => n > 0)) { g.state = 'ask'; return soloSave(); }
-    soloDraw();
+    if (!g.skip && !g.melds.length && g.wall.length >= 4 && myWaits(g).some(w => w.left > 0)) { g.state = 'ask'; return tableSave(); }
+    pass();
+  };
+  const pass = () => { const g = store.solo.game; g.state = 'watch'; g.turn = 1; later(); tableSave(); };
+
+  const winNow = kind => {
+    const g = store.solo.game, rec = store.solo;
+    g.how = kind;
+    if (kind === 'ロン') { g.draw = g.rivers[g.turn].pop(); }
+    g.yaku = yakuOf({ hand: full(g), melds: g.melds, win: g.draw, tsumo: kind === 'ツモ', riichi: g.riichi });
+    g.state = 'win';
+    g.record = rec.wins > 0 && g.count < rec.best;
+    rec.wins++; rec.best = Math.min(rec.best || 999, g.count);
+    undoData = null;
+    Sound.end(); shout(kind);
+    tableSave();
   };
 
-  const SOLO_ACTS = {
-    'solo-new': () => { Sound.tap(); newSolo(); },
-    'solo-riichi': () => { const g = store.solo.game; g.riichi = true; soloUndo = null; Sound.ok(); soloDraw(); },
-    'solo-skip': () => { const g = store.solo.game; g.skip = true; g.warn = false; Sound.tap(); soloDraw(); },
-    'solo-draw': () => { const g = store.solo.game; g.river.push(g.draw); Sound.tap(); soloDraw(); },
-    'solo-undo': () => { if (!soloUndo) return; store.solo.game = JSON.parse(soloUndo); soloUndo = null; Sound.tap(); soloSave(); },
-    'solo-flat': () => { store.solo.flat = !store.solo.flat; Sound.tap(); soloSave(); },
-    'solo-hint': () => {
-      const g = store.solo.game, all = [...g.hand, g.draw], { t, useful } = bestDiscard(all, g.river);
-      const friend = without(all, [t]).some(x => x === t || (x[1] === t[1] && t[1] !== 'z' && Math.abs(x[0] - t[0]) <= 2));
-      g.hint = t; g.warn = false;
-      g.note = `おすすめは${name(t)}。${friend ? `捨てても、ほしい牌がいちばん多く残ります（${useful}枚）` : '近くに仲間がいない牌です'}`;
+  const TABLE_ACTS = {
+    't-new': () => { Sound.tap(); newTable(); },
+    't-close': () => { store.solo.game = null; save(); Sound.tap(); home(); },
+    't-tsumo': () => winNow('ツモ'),
+    't-ron': () => winNow('ロン'),
+    't-pon': () => takeTile('pon'),
+    't-keep': () => { const g = store.solo.game; g.state = g.riichi ? 'watch' : 'toss'; g.note = 'アガらずに続けます。1枚捨てましょう'; Sound.tap(); if (g.riichi) later(); tableSave(); },
+    't-pass': () => {
+      const g = store.solo.game;
+      if (g.offer.ron) g.passed = true;
+      g.offer = null; g.state = 'watch'; g.turn++; g.note = '';
+      Sound.tap(); later(); tableSave();
+    },
+    't-riichi': () => { store.solo.game.riichi = true; undoData = null; Sound.ok(); shout('リーチ'); pass(); },
+    't-skip': () => { store.solo.game.skip = true; Sound.tap(); pass(); },
+    't-undo': () => { if (!undoData) return; clearTimeout(timer); timer = null; store.solo.game = JSON.parse(undoData); undoData = null; Sound.tap(); tableSave(); },
+    't-flat': () => { store.solo.flat = !store.solo.flat; Sound.tap(); tableSave(); },
+    't-hint': () => {
+      const g = store.solo.game, all = full(g), best = bestDiscard(all, g.melds, gone(g), g.ban);
+      const friend = without(all, [best.t]).some(x => x === best.t || (x[1] === best.t[1] && x[1] !== 'z' && Math.abs(x[0] - best.t[0]) <= 2));
+      g.hint = best.t; g.warn = false;
+      g.note = `おすすめは${name(best.t)}。${friend ? `捨てても、ほしい牌がいちばん多く残ります（${best.useful}枚）` : '近くに仲間がいない牌です'}`;
       Sound.tap();
-      soloSave();
+      tableSave();
     }
   };
 
-  const renderSolo = () => {
+  const renderTable = () => {
     const g = store.solo.game;
     cur = null; intro = null;
     setTab(4, 'ひとり麻雀');
-    if (g.state === 'win' || g.state === 'end') return soloResult(g);
-    const all = g.state === 'toss' ? [...g.hand, g.draw] : g.hand;
-    const info = analyze(all), can = g.state === 'toss';
+    if (g.state === 'win' || g.state === 'end') return tableResult(g);
+    const can = g.state === 'toss', all = can || g.state === 'tsumo' ? full(g) : g.hand, info = distance(all, g.melds);
     let marked = false, hinted = false;
     const face = t => {
-      const fresh = can && !marked && t === g.draw, hint = can && !hinted && t === g.hint;
+      const fresh = g.draw && !marked && t === g.draw && all.length > g.hand.length, hint = can && !hinted && t === g.hint;
       if (fresh) marked = true;
       if (hint) hinted = true;
       const html = tile(t, fresh ? 'win' : '');
       return can ? `<button type="button" class="pick ${hint ? 'hint' : ''}" data-toss="${t}">${html}</button>` : html;
     };
     const rank = x => x.length === 3 ? 0 : x.length === 2 ? 1 : 2;
-    const groups = [...info.groups].sort((a, b) => rank(a) - rank(b));
+    const melds = g.melds.map(m => `<div class="group good meld"><div class="row">${m.map(t => tile(t)).join('')}</div></div>`).join('');
     const hand = store.solo.flat
-      ? `<div class="hand">${sort(all).map(face).join('')}</div>`
-      : `<div class="groups solo-groups">${groups.map(x => `<div class="group ${x.length === 3 ? 'good' : ''}"><div class="row">${x.map(face).join('')}</div></div>`).join('')}</div>`;
-    const left = g.state === 'toss' ? [] : soloLeft(g);
-    const want = left.map(([t, n]) => `<span>${tile(t)}<small>残り${n}枚</small></span>`).join('');
-    const act = g.state === 'ask'
-      ? '<button type="button" class="btn primary" data-act="solo-riichi">「リーチ！」と言う<small>あとは引くだけ。役が1つ増えます</small></button><button type="button" class="btn quiet" data-act="solo-skip">言わずにつづける</button>'
-      : g.state === 'riichi' ? '<button type="button" class="btn primary" data-act="solo-draw">捨てて、つぎを引く</button>'
-      : `<div class="solo-tools"><button type="button" class="btn quiet" data-act="solo-hint">ヒント</button><button type="button" class="btn quiet" data-act="solo-undo" ${soloUndo ? '' : 'disabled'}>ひとつ戻す</button><button type="button" class="btn quiet" data-act="solo-flat">${store.solo.flat ? '分けて見る' : '順に並べる'}</button></div>`;
-    const drawn = g.state === 'riichi' ? `<div class="want drawn"><p>引いた牌</p><div><span>${tile(g.draw, 'win')}<small>はずれ</small></span></div></div>` : '';
-    show(`<div class="solo-head"><p>ゴールまで あと<b>${info.shanten + 1}</b>枚</p><span>${g.count}枚目</span></div>
-      <div class="stage"><p class="hand-label">捨てた牌</p><div class="river">${g.river.slice(can ? -20 : -10).map(t => tile(t)).join('')}</div>
-        ${g.river.length ? '' : '<p class="solo-help">練習用に、ほしい牌が少し出やすくなっています</p>'}
-        <div class="wants">${want ? `<div class="want"><p>${drawn ? 'ほしい牌' : 'あと1枚！ この牌がくればアガリ'}</p><div>${want}</div></div>` : ''}${drawn}</div></div>
-      <div class="zone solo-zone"><p class="box-name ${g.warn ? 'warn' : ''}" role="status">${g.state === 'ask' ? '' : g.note}</p>
-        ${hand}${can ? '<p class="solo-help">いらない牌をタップして捨てる</p>' : ''}${act}</div>`);
+      ? `<div class="hand">${sort(all).map(face).join('')}</div>${melds ? `<div class="groups solo-groups">${melds}</div>` : ''}`
+      : `<div class="groups solo-groups">${[...info.groups].sort((a, b) => rank(a) - rank(b)).map(x => `<div class="group ${x.length === 3 ? 'good' : ''}"><div class="row">${x.map(face).join('')}</div></div>`).join('')}${melds}</div>`;
+
+    const rows = [3, 2, 1, 0].map(i => {
+      const list = g.rivers[i].slice(-9);
+      const out = i === 0 && g.riichi && g.draw && g.state === 'watch' ? tile(g.draw, 'win') : '';
+      return `<div class="seat ${g.last === i ? 'now' : ''}"><b>${SEATS[i]}</b><span>${list.map((t, k) => tile(t, g.last === i && k === list.length - 1 ? 'fresh' : '')).join('')}${out}</span></div>`;
+    }).join('');
+    const ready = all.length % 3 === 1 ? myWaits(g) : [];
+    const want = ready.length ? `<div class="want"><b>ほしい牌</b>${ready.map(w => `<span>${tile(w.t)}<small>${w.yaku ? `残り${w.left}枚` : 'ツモなら'}</small></span>`).join('')}</div>`
+      : `<div class="want plan">${g.state === 'tsumo' ? '' : g.count === 1 ? '相手は牌を捨てるだけで、アガりません' : info.plan ? `ねらう役は「${PLAN[info.plan]}」` : 'ねらう役は「リーチ」'}</div>`;
+
+    let act = '', note = g.note;
+    if (g.state === 'ask') {
+      note = 'あと1枚！ リーチすると役がつき、だれの牌でもアガれます';
+      act = '<button type="button" class="btn quiet" data-act="t-skip">言わない</button><button type="button" class="btn primary" data-act="t-riichi">「リーチ！」</button>';
+    } else if (g.state === 'tsumo') {
+      act = '<button type="button" class="btn quiet" data-act="t-keep">アガらない</button><button type="button" class="btn win-btn" data-act="t-tsumo">「ツモ！」</button>';
+    } else if (g.state === 'call') {
+      const o = g.offer;
+      note = o.text;
+      act = o.info ? '<button type="button" class="btn primary" data-act="t-pass">わかった</button>'
+        : `<button type="button" class="btn quiet" data-act="t-pass">もらわない</button>${o.ron ? '<button type="button" class="btn win-btn" data-act="t-ron">「ロン！」</button>' : ''}${o.pon ? '<button type="button" class="btn primary" data-act="t-pon">「ポン！」</button>' : ''}${o.chi.map((u, i) => `<button type="button" class="btn primary chi" data-chi="${i}">「チー！」${o.chi.length > 1 ? `<small>${u.map(name).join('・')}で</small>` : ''}</button>`).join('')}`;
+      if (o.ron) act = act.replace('もらわない', '見送る');
+    } else if (g.state === 'watch') {
+      note = g.warn ? `${g.note}。「ひとつ戻す」でやり直せます` : g.riichi ? 'リーチ中。ほしい牌が出るのを待っています' : 'ほかの人の番です';
+      act = g.riichi ? '' : `<button type="button" class="btn quiet" data-act="t-undo" ${undoData ? '' : 'disabled'}>ひとつ戻す</button>`;
+    } else {
+      act = `<button type="button" class="btn quiet" data-act="t-hint">ヒント</button><button type="button" class="btn quiet" data-act="t-undo" ${undoData ? '' : 'disabled'}>ひとつ戻す</button><button type="button" class="btn quiet" data-act="t-flat">${store.solo.flat ? '分けて見る' : '順に並べる'}</button>`;
+    }
+    show(`<div class="solo-head"><p>${g.state === 'tsumo' ? '<b>そろいました！</b>' : `ゴールまで あと<b>${info.shanten + 1}</b>枚`}</p><span>山の残り ${g.wall.length}枚</span></div>
+      <div class="felt">${rows}</div>${want}
+      <div class="zone solo-zone"><p class="box-name ${g.warn ? 'warn' : ''}" role="status">${note}</p>${hand}<div class="solo-tools">${act}</div></div>`);
+    if (g.state === 'watch' && !timer) later();
   };
 
-  const soloResult = g => {
+  const tableResult = g => {
+    const again = '<div class="result-foot"><button type="button" class="btn primary" data-act="t-new">もう1回あそぶ</button><button type="button" class="btn quiet" data-act="t-close">ホームへ</button></div>';
     if (g.state === 'end') {
-      show(`<div class="result"><h1>山の牌がなくなりました</h1><p class="score">こういう回もあります。つぎの配牌でまた遊びましょう。</p></div>
-        <div class="result-foot"><button type="button" class="btn primary" data-act="solo-new">もう1回あそぶ</button></div>`);
-      return;
+      return show(`<div class="result"><h1>山の牌がなくなりました</h1><p class="score">${g.near ? 'あと1枚のところまで来ていました。おしい！' : '「流局（リュウキョク）」といって、本番でもよくあることです。'}</p>
+        <div class="card"><div class="groups">${[...distance(g.hand, g.melds).groups, ...g.melds].map(x => `<div class="group ${x.length === 3 ? 'good' : ''}"><div class="row">${x.map(t => tile(t)).join('')}</div></div>`).join('')}</div></div></div>${again}`);
     }
-    const ex = explainWin(g.hand, g.draw), yaku = tsumoYaku(g.hand, g.draw, g.riichi);
-    show(`<div class="result"><h1 class="solo-win">アガリ！</h1>
-        <p class="score">${g.count}枚目で完成${g.record ? '。最短記録です' : ''}</p>
-        <div class="card">${groupsHtml(ex.groups, ex.groups.map((_, i) => i), false, g.draw, ex.index)}</div>
-        <section class="missed"><h2>ついた役</h2><ul>${yaku.map(k => `<li><strong>${SOLO_YAKU[k][0]}</strong>${SOLO_YAKU[k][1]}</li>`).join('')}</ul></section>
-        </div>
-      <div class="result-foot"><button type="button" class="btn primary" data-act="solo-new">もう1回あそぶ</button><button type="button" class="btn quiet" data-act="solo-close">ホームへ</button></div>`);
+    const ex = explainWin(g.hand, g.draw), groups = [...ex.groups, ...g.melds];
+    const last = g.how === 'ツモ' ? '自分で引いた' : `${SEATS[g.turn]}が捨てた`;
+    show(`<div class="result"><h1 class="solo-win">${g.how}！ アガリ</h1>
+        <p class="score">${last}${name(g.draw)}で完成。${g.count}巡目${g.record ? '、最短記録です' : ''}</p>
+        <div class="card">${groupsHtml(groups, groups.map((_, i) => i), false, g.draw, ex.index)}</div>
+        <section class="missed"><h2>ついた役</h2><ul>${g.yaku.map(k => `<li><strong>${TABLE_YAKU[k][0]}</strong>${TABLE_YAKU[k][1]}</li>`).join('')}</ul></section></div>${again}`);
   };
-  SOLO_ACTS['solo-close'] = () => { store.solo.game = null; save(); Sound.tap(); home(); };
 
   // ---- 早見表と設定 ----
   const guide = $('#guide');
@@ -691,7 +850,7 @@
     store.nums = e.target.checked; save();
     Tiles.setNumbers(store.nums); fillGuide();
     // 開いている画面の牌も描き直す
-    if (view === 4) renderSolo(); else if (cur) render(); else if (intro) renderIntro(); else if (!view) home();
+    if (view === 4) renderTable(); else if (cur) render(); else if (intro) renderIntro(); else if (!view) home();
   };
   const soundBtn = $('#soundBtn');
   const paintSound = () => soundBtn.setAttribute('aria-pressed', store.sound);
@@ -712,11 +871,13 @@
     if (d.act === 'review') { Sound.tap(); return review(); }
     if (d.act === 'guide') return openGuide();
     if (d.toss !== undefined) return toss(d.toss);
-    if (SOLO_ACTS[d.act]) return SOLO_ACTS[d.act]();
+    if (d.chi !== undefined) return takeTile('chi', +d.chi);
+    if (TABLE_ACTS[d.act]) return TABLE_ACTS[d.act]();
     if (d.act === 'yaku') { openGuide(); $('#yakuList').scrollIntoView(); return; }
     if (d.act === 'split') { cur.q.split = true; Sound.tap(); return render(); }
     if (d.act === 'intro') { Sound.tap(); return introPage(0); }
     if (d.act === 'draw') return introDraw();
+    if (d.act === 'intro-take') { intro.done = true; intro.note = INTRO[intro.at].ok; Sound.ok(); shout(INTRO[intro.at].word); return renderIntro(); }
     if (d.act === 'intro-back') { Sound.tap(); return introPage(intro.at - 1); }
     if (d.act === 'intro-next') {
       Sound.tap();
@@ -731,6 +892,8 @@
   Tiles.setNumbers(store.nums);
   fillGuide();
   paintSound();
+  // 前の版のひとり麻雀の途中データと記録は、遊び方が変わったので引き継がない
+  if (store.solo.v !== 2) store.solo = { v: 2, wins: 0, games: 0 };
   // データ変更で消えた問題が復習に残らないようにする
   store.miss = store.miss.filter(x => { const [s, id] = x.split(':'); return BANK[s] && BANK[s].some(q => q.id === id); });
   home();

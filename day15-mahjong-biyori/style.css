@@ -182,28 +182,41 @@ summary { min-height: 48px; display: list-item; padding: 12px 0; margin-top: 16p
 .solo-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; }
 .solo-head p { font: 700 1.2rem/1.4 var(--mincho); }
 .solo-head b { font-size: 1.9rem; color: var(--red); padding: 0 4px; }
+.solo-head p, .solo-head span { white-space: nowrap; }
 .solo-head span { color: var(--sub); font-size: .9rem; }
-.river { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px 3px; min-height: 48px; align-content: start; }
-.solo-zone { min-height: 0; gap: 8px; }
-.solo-zone .box-name { margin: 0; }
-.solo-help { text-align: center; font-size: .85rem; color: var(--sub); }
-.solo-zone { container-type: inline-size; }
+.felt { flex: none; background: #7f9667; border-radius: 14px; padding: 6px 8px 8px; display: grid; gap: 4px; }
+.seat { display: grid; grid-template-columns: 4.6em 1fr; align-items: center; min-height: 37px; border-radius: 8px; padding: 0 4px; color: #fff; }
+.seat.now { background: #5c7345; }
+.seat b { font-size: .8rem; }
+.seat span { display: flex; gap: 2px; }
+.seat .tile { width: 25px; box-shadow: 0 2px 0 #4f6339; }
+.seat .fresh { outline: 2px solid #f3cf6b; animation: pop .3s ease-out; }
+.want { flex: none; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: .9rem; margin-top: 4px; }
+.want span { display: flex; align-items: center; gap: 4px; }
+.want .tile { width: 32px; }
+.want small { font-size: .76rem; color: var(--sub); }
+.want.plan { color: var(--sub); }
+.solo-zone { min-height: 0; margin-top: auto; gap: 8px; padding-top: 0; container-type: inline-size; }
+.solo-zone .box-name { margin: 0; min-height: 3.2em; display: grid; align-content: center; }
 .solo-groups { gap: 5px 4px; }
 .solo-groups .group { padding: 3px 3px 5px; }
 .solo-groups .tile { width: calc((100cqw - 40px) / 8); }
+.solo-groups .meld { border-style: dashed; }
 .solo-groups .pick, .hand .pick { width: auto; max-width: none; }
-.solo-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.solo-tools .btn { padding: 6px 4px; font-size: .92rem; }
+.solo-tools { display: flex; gap: 8px; min-height: 54px; }
+.solo-tools .btn { flex: 1; padding: 4px; font-size: .92rem; min-height: 54px; }
+.solo-tools .primary, .solo-tools .win-btn { font-size: 1.1rem; flex: 1.4; }
+.solo-tools .btn small { display: block; font-weight: 400; font-size: .74rem; }
+.win-btn { background: var(--red); border-color: var(--red); color: #fff; animation: pop .4s ease-out; }
 .btn:disabled { opacity: .45; cursor: default; }
-.solo-zone .btn small { display: block; font-weight: 400; font-size: .84rem; }
-.want { text-align: center; margin-top: 10px; }
-.want p { font-weight: 700; }
-.want div { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 6px; }
-.want .tile { width: 42px; margin: 0 auto 5px; }
-.want small { font-size: .78rem; color: var(--sub); }
-.wants { display: flex; justify-content: center; gap: 28px; }
-.result .solo-win { font-size: 2.4rem; color: var(--red); margin-bottom: 0; }
+.result .solo-win { font-size: 2.2rem; color: var(--red); margin-bottom: 0; }
 .result .card { margin-top: 12px; }
+.shout { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font: 700 4rem/1 var(--mincho); color: var(--red); text-shadow: 0 0 10px #fffcf5, 0 0 4px #fffcf5, 0 0 24px #fffcf5; animation: shout .9s ease-out forwards; }
+@keyframes shout { 0% { transform: scale(.5); opacity: 0; } 20% { transform: scale(1.1); opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+.take { text-align: center; }
+.take > .tile { width: 72px; margin: 4px auto 18px; }
+.take div { display: flex; justify-content: center; gap: 6px; margin-top: 4px; }
+.take div .tile { width: 72px; }
 
 /* 答え合わせ */
 .answer { background: var(--paper); border: 1.5px solid #a9ba90; border-radius: 18px; padding: 12px 14px; animation: rise .22s ease-out; }
@@ -274,4 +287,9 @@ dialog::backdrop { background: #3b312a80; }
   .choices { grid-template-columns: repeat(3, 60px); gap: 12px 26px; }
   .choices .pick { width: 60px; }
   .points li { padding: 8px 12px; }
+  .seat { min-height: 32px; }
+  .seat .tile { width: 22px; }
+  .want { min-height: 48px; }
+  .solo-zone { gap: 5px; }
+  .solo-groups .tile { width: calc((100cqw - 48px) / 9); }
 }
