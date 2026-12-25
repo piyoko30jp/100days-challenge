@@ -26,7 +26,7 @@ h1, h2, h3, .step-card em, .box-name, .lesson-foot p, .points p { text-wrap: bal
 .ico { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #soundBtn[aria-pressed="true"] .off, #soundBtn[aria-pressed="false"] .on { display: none; }
 #soundBtn[aria-pressed="false"] { color: var(--sub); }
-.tabs { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--paper); border-top: 1px solid var(--line); padding: 4px 6px max(4px, env(safe-area-inset-bottom)); }
+.tabs { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--paper); border-top: 1px solid var(--line); padding: 4px 6px max(4px, env(safe-area-inset-bottom)); }
 .tabs button { border: 0; background: none; border-radius: 12px; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: var(--sub); font-size: .8rem; line-height: 1.2; }
 .tabs small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .tabs b { width: 24px; height: 24px; border-radius: 50%; border: 1.8px solid currentColor; display: grid; place-items: center; font-size: .85rem; line-height: 1; }
@@ -176,6 +176,34 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 .split-btn { margin-top: 10px; }
 .guide-body dt small { font-weight: 400; color: var(--sub); margin-left: 8px; }
 summary { min-height: 48px; display: list-item; padding: 12px 0; margin-top: 16px; font-weight: 700; cursor: pointer; }
+
+/* ひとり麻雀 */
+.tabs span { white-space: nowrap; font-size: .75rem; }
+.solo-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; }
+.solo-head p { font: 700 1.2rem/1.4 var(--mincho); }
+.solo-head b { font-size: 1.9rem; color: var(--red); padding: 0 4px; }
+.solo-head span { color: var(--sub); font-size: .9rem; }
+.river { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px 3px; min-height: 48px; align-content: start; }
+.solo-zone { min-height: 0; gap: 8px; }
+.solo-zone .box-name { margin: 0; }
+.solo-help { text-align: center; font-size: .85rem; color: var(--sub); }
+.solo-zone { container-type: inline-size; }
+.solo-groups { gap: 5px 4px; }
+.solo-groups .group { padding: 3px 3px 5px; }
+.solo-groups .tile { width: calc((100cqw - 40px) / 8); }
+.solo-groups .pick, .hand .pick { width: auto; max-width: none; }
+.solo-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.solo-tools .btn { padding: 6px 4px; font-size: .92rem; }
+.btn:disabled { opacity: .45; cursor: default; }
+.solo-zone .btn small { display: block; font-weight: 400; font-size: .84rem; }
+.want { text-align: center; margin-top: 10px; }
+.want p { font-weight: 700; }
+.want div { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 6px; }
+.want .tile { width: 42px; margin: 0 auto 5px; }
+.want small { font-size: .78rem; color: var(--sub); }
+.wants { display: flex; justify-content: center; gap: 28px; }
+.result .solo-win { font-size: 2.4rem; color: var(--red); margin-bottom: 0; }
+.result .card { margin-top: 12px; }
 
 /* 答え合わせ */
 .answer { background: var(--paper); border: 1.5px solid #a9ba90; border-radius: 18px; padding: 12px 14px; animation: rise .22s ease-out; }

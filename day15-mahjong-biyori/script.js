@@ -1,5 +1,5 @@
 (() => {
-  const { parse, sort, without, meldType, waits, explainWin } = Engine;
+  const { parse, sort, without, meldType, waits, explainWin, analyze, bestDiscard, tsumoYaku } = Engine;
   const $ = (s, el = document) => el.querySelector(s);
   const main = $('#main');
   const KEY = 'mahjong-biyori-v1', SET = 5;
@@ -7,7 +7,7 @@
 
   // ---- 記録 ----
   // best：最高正解数 / miss：復習する問題 "ステップ:id" / recent：前回出した問題
-  const store = Object.assign({ best: {}, miss: [], recent: {}, sound: true, nums: true }, (() => {
+  const store = Object.assign({ best: {}, miss: [], recent: {}, solo: { wins: 0 }, sound: true, nums: true }, (() => {
     try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
   })());
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* 保存できない環境でも遊べる */ } };
@@ -64,6 +64,9 @@
     }
     return `<svg class="stamp" viewBox="0 0 60 60" role="img" aria-label="ベスト ${best}問正解${full ? '・満点' : ''}"><g transform="rotate(-8 30 30)">${ring}<text x="30" y="${full ? 35 : 28}">${full ? '満点' : best >= 3 ? 'クリア' : '練習中'}</text>${full ? '' : `<text x="30" y="44" style="font-size:13px">${best}/${SET}</text>`}</g></svg>`;
   };
+
+  const soloStamp = () => store.solo.wins
+    ? `<svg class="stamp" viewBox="0 0 60 60" role="img" aria-label="${store.solo.wins}回アガリ"><g transform="rotate(-8 30 30)"><circle cx="30" cy="30" r="25" fill="none" stroke="currentColor" stroke-width="2.500"/><text x="30" y="28" style="font-size:13px">アガリ</text><text x="30" y="44" style="font-size:13px">${store.solo.wins}回</text></g></svg>` : stamp();
 
   // ---- 出題 ----
   const pick = (list, n, step) => {
@@ -175,7 +178,11 @@
           <span class="mini">${parse(mini[s]).map(t => tile(t)).join('')}</span>
           <span><em class="tag">ステップ${s}${sessions[s] ? '・つづきから' : s === next ? '・つぎはここ' : ''}</em><strong>${l.name}</strong><em>${l.lead}</em></span>
           ${stamp(best)}</button></li>`;
-      }).join('')}</ul>
+      }).join('')}
+        <li><button type="button" class="step-card" data-go="4">
+          <span class="mini">${parse('123m').map(t => tile(t)).join('')}</span>
+          <span><em class="tag">実際に遊ぶ${store.solo.game ? '・つづきから' : ''}</em><strong>ひとり麻雀</strong><em>${store.solo.wins ? `最短 ${store.solo.best}枚目でアガリ` : '毎回ちがう牌でアガリをめざす'}</em></span>
+          ${soloStamp()}</button></li></ul>
       <div class="home-more">
         ${store.miss.length ? `<button type="button" class="btn" data-act="review">まちがえた問題をおさらい（${store.miss.length}問）</button>` : ''}
         <button type="button" class="btn quiet" data-act="guide">早見表を見る</button>
@@ -200,6 +207,7 @@
   };
   const go = n => {
     if (!n) return home();
+    if (n === 4) return store.solo.game ? renderSolo() : newSolo();
     if (sessions[n]) { cur = sessions[n]; render(); } else lesson(n);
   };
 
@@ -435,7 +443,7 @@
       if (m.step === 2) return [src.yaku ? YAKU[src.yaku] : '役なしの手', src.why];
       return WAIT_MEMO[src.kind];
     };
-    const next = step < 3 ? step + 1 : 0;
+    const next = step + 1;
     show(`<div class="result">${s.review ? (all ? stamp(SET) : '') : stamp(score)}
         <h1>${head}</h1>
         <p class="score">${s.list.length}問中 ${score}問を1回で正解${!s.review && before !== undefined && score > before ? '。ベスト更新です' : ''}</p>
@@ -444,7 +452,7 @@
       <div class="result-foot">
         ${missed.length ? `<button type="button" class="btn primary" data-act="review">まちがえた問題をおさらい</button>` : ''}
         ${s.review ? `<button type="button" class="btn ${missed.length ? '' : 'primary'}" data-go="0">ホームへ</button>` : `
-        <button type="button" class="btn ${missed.length ? '' : 'primary'}" data-go="${next}">${next ? `ステップ${next}へすすむ` : 'ホームへ'}</button>
+        <button type="button" class="btn ${missed.length ? '' : 'primary'}" data-go="${next}">${next < 4 ? `ステップ${next}へすすむ` : 'ひとり麻雀へすすむ'}</button>
         <button type="button" class="btn quiet" data-act="start" data-step="${step}">もう1セット（ちがう5問）</button>`}
       </div>`);
     cur = null;
@@ -544,6 +552,131 @@
     return `<svg class="table-art" viewBox="0 0 240 220" role="img" aria-label="4人で卓を囲んでいる絵"><rect x="45" y="35" width="150" height="150" rx="14" fill="#7f9667" stroke="#8a6a4c" stroke-width="7"/>${seat(0, '#b5675c')}${seat(90, '#a8977c')}${seat(180, '#8ba0b8')}${seat(270, '#c9a457')}<text x="120" y="201" font-size="12" fill="#fff" text-anchor="middle">自分</text></svg>`;
   };
 
+  // ---- ひとり麻雀 ----
+  // game：{ hand 13枚, draw 引いた牌, wall 山, river 捨てた牌, count 何枚目, state, note, warn, riichi, skip, hint }
+  // state：'toss' 捨てる番 / 'ask' リーチするか選ぶ / 'riichi' 引くだけ / 'win' / 'end' 山がなくなった
+  const SOLO_LUCK = .15;
+  let soloUndo = null;
+  const newSolo = () => {
+    const all = Engine.ALL.flatMap(t => [t, t, t, t]);
+    let wall, hand, s;
+    // 「あと3枚」か「あと4枚」の配牌になるまで配り直す。ペアばかりの配牌は時間がかかるので避ける
+    const target = 2 + Math.floor(Math.random() * 2);
+    const pairs = h => new Set(h.filter((t, i) => h.indexOf(t) !== i)).size;
+    do { wall = shuffle(all); hand = sort(wall.splice(0, 13)); s = analyze(hand).shanten; } while (s !== target || pairs(hand) > 3);
+    store.solo.game = { hand, wall, river: [], count: 0, note: '仲間がいない牌から捨てていきましょう' };
+    soloUndo = null;
+    soloDraw(true);
+  };
+  const soloLeft = g => waits(g.hand).map(t => [t, 4 - [...g.hand, ...g.river].filter(x => x === t).length]);
+  const soloDraw = first => {
+    const g = store.solo.game;
+    if (!g.wall.length) { g.state = 'end'; g.draw = null; return soloSave(); }
+    // 本番は他の3人の捨て牌でもアガれる。その分として、ほしい牌をときどき山の上へ持ってくる
+    if (Math.random() < SOLO_LUCK) {
+      const now = analyze(g.hand).shanten;
+      const i = g.wall.findIndex(t => analyze([...g.hand, t]).shanten < now);
+      if (i >= 0) g.wall.push(...g.wall.splice(i, 1));
+    }
+    g.draw = g.wall.pop(); g.count++; g.hint = null;
+    if (Engine.winForms([...g.hand, g.draw]).length) {
+      g.state = 'win';
+      const rec = store.solo;
+      g.record = rec.wins > 0 && g.count < rec.best;
+      rec.wins++; rec.best = Math.min(rec.best || 999, g.count);
+      soloUndo = null;
+      Sound.end();
+    } else {
+      g.state = g.riichi ? 'riichi' : 'toss';
+      if (!first && !g.warn) g.note = `${name(g.draw)}を引きました`;
+      if (g.riichi) g.note = 'リーチ中。はずれの牌は、そのまま捨てます';
+    }
+    soloSave();
+  };
+  const soloSave = () => { save(); renderSolo(); };
+
+  const toss = t => {
+    const g = store.solo.game;
+    if (g.state !== 'toss') return;
+    soloUndo = JSON.stringify(g);
+    const all = [...g.hand, g.draw], before = analyze(all).shanten;
+    g.hand = sort(without(all, [t]));
+    g.draw = null; g.river.push(t); g.hint = null;
+    g.warn = analyze(g.hand).shanten > before;
+    if (g.warn) g.note = `${name(t)}を捨てて、ゴールが遠くなりました。「ひとつ戻す」でやり直せます`;
+    Sound.tap();
+    if (!g.skip && soloLeft(g).some(([, n]) => n > 0)) { g.state = 'ask'; return soloSave(); }
+    soloDraw();
+  };
+
+  const SOLO_ACTS = {
+    'solo-new': () => { Sound.tap(); newSolo(); },
+    'solo-riichi': () => { const g = store.solo.game; g.riichi = true; soloUndo = null; Sound.ok(); soloDraw(); },
+    'solo-skip': () => { const g = store.solo.game; g.skip = true; g.warn = false; Sound.tap(); soloDraw(); },
+    'solo-draw': () => { const g = store.solo.game; g.river.push(g.draw); Sound.tap(); soloDraw(); },
+    'solo-undo': () => { if (!soloUndo) return; store.solo.game = JSON.parse(soloUndo); soloUndo = null; Sound.tap(); soloSave(); },
+    'solo-flat': () => { store.solo.flat = !store.solo.flat; Sound.tap(); soloSave(); },
+    'solo-hint': () => {
+      const g = store.solo.game, all = [...g.hand, g.draw], { t, useful } = bestDiscard(all, g.river);
+      const friend = without(all, [t]).some(x => x === t || (x[1] === t[1] && t[1] !== 'z' && Math.abs(x[0] - t[0]) <= 2));
+      g.hint = t; g.warn = false;
+      g.note = `おすすめは${name(t)}。${friend ? `捨てても、ほしい牌がいちばん多く残ります（${useful}枚）` : '近くに仲間がいない牌です'}`;
+      Sound.tap();
+      soloSave();
+    }
+  };
+
+  const renderSolo = () => {
+    const g = store.solo.game;
+    cur = null; intro = null;
+    setTab(4, 'ひとり麻雀');
+    if (g.state === 'win' || g.state === 'end') return soloResult(g);
+    const all = g.state === 'toss' ? [...g.hand, g.draw] : g.hand;
+    const info = analyze(all), can = g.state === 'toss';
+    let marked = false, hinted = false;
+    const face = t => {
+      const fresh = can && !marked && t === g.draw, hint = can && !hinted && t === g.hint;
+      if (fresh) marked = true;
+      if (hint) hinted = true;
+      const html = tile(t, fresh ? 'win' : '');
+      return can ? `<button type="button" class="pick ${hint ? 'hint' : ''}" data-toss="${t}">${html}</button>` : html;
+    };
+    const rank = x => x.length === 3 ? 0 : x.length === 2 ? 1 : 2;
+    const groups = [...info.groups].sort((a, b) => rank(a) - rank(b));
+    const hand = store.solo.flat
+      ? `<div class="hand">${sort(all).map(face).join('')}</div>`
+      : `<div class="groups solo-groups">${groups.map(x => `<div class="group ${x.length === 3 ? 'good' : ''}"><div class="row">${x.map(face).join('')}</div></div>`).join('')}</div>`;
+    const left = g.state === 'toss' ? [] : soloLeft(g);
+    const want = left.map(([t, n]) => `<span>${tile(t)}<small>残り${n}枚</small></span>`).join('');
+    const act = g.state === 'ask'
+      ? '<button type="button" class="btn primary" data-act="solo-riichi">「リーチ！」と言う<small>あとは引くだけ。役が1つ増えます</small></button><button type="button" class="btn quiet" data-act="solo-skip">言わずにつづける</button>'
+      : g.state === 'riichi' ? '<button type="button" class="btn primary" data-act="solo-draw">捨てて、つぎを引く</button>'
+      : `<div class="solo-tools"><button type="button" class="btn quiet" data-act="solo-hint">ヒント</button><button type="button" class="btn quiet" data-act="solo-undo" ${soloUndo ? '' : 'disabled'}>ひとつ戻す</button><button type="button" class="btn quiet" data-act="solo-flat">${store.solo.flat ? '分けて見る' : '順に並べる'}</button></div>`;
+    const drawn = g.state === 'riichi' ? `<div class="want drawn"><p>引いた牌</p><div><span>${tile(g.draw, 'win')}<small>はずれ</small></span></div></div>` : '';
+    show(`<div class="solo-head"><p>ゴールまで あと<b>${info.shanten + 1}</b>枚</p><span>${g.count}枚目</span></div>
+      <div class="stage"><p class="hand-label">捨てた牌</p><div class="river">${g.river.slice(can ? -20 : -10).map(t => tile(t)).join('')}</div>
+        ${g.river.length ? '' : '<p class="solo-help">練習用に、ほしい牌が少し出やすくなっています</p>'}
+        <div class="wants">${want ? `<div class="want"><p>${drawn ? 'ほしい牌' : 'あと1枚！ この牌がくればアガリ'}</p><div>${want}</div></div>` : ''}${drawn}</div></div>
+      <div class="zone solo-zone"><p class="box-name ${g.warn ? 'warn' : ''}" role="status">${g.state === 'ask' ? '' : g.note}</p>
+        ${hand}${can ? '<p class="solo-help">いらない牌をタップして捨てる</p>' : ''}${act}</div>`);
+  };
+
+  const soloResult = g => {
+    if (g.state === 'end') {
+      show(`<div class="result"><h1>山の牌がなくなりました</h1><p class="score">こういう回もあります。つぎの配牌でまた遊びましょう。</p></div>
+        <div class="result-foot"><button type="button" class="btn primary" data-act="solo-new">もう1回あそぶ</button></div>`);
+      return;
+    }
+    const ex = explainWin(g.hand, g.draw), yaku = tsumoYaku(g.hand, g.draw, g.riichi);
+    show(`<div class="result"><h1 class="solo-win">アガリ！</h1>
+        <p class="score">${g.count}枚目で完成${g.record ? '。最短記録です' : ''}</p>
+        <div class="card">${groupsHtml(ex.groups, ex.groups.map((_, i) => i), false, g.draw, ex.index)}</div>
+        <section class="missed"><h2>ついた役</h2><ul>${yaku.map(k => `<li><strong>${SOLO_YAKU[k][0]}</strong>${SOLO_YAKU[k][1]}</li>`).join('')}</ul></section>
+        </div>
+      <div class="result-foot"><button type="button" class="btn primary" data-act="solo-new">もう1回あそぶ</button><button type="button" class="btn quiet" data-act="solo-close">ホームへ</button></div>`);
+  };
+  SOLO_ACTS['solo-close'] = () => { store.solo.game = null; save(); Sound.tap(); home(); };
+
   // ---- 早見表と設定 ----
   const guide = $('#guide');
   const fillGuide = () => guide.querySelectorAll('[data-tiles]').forEach(el => {
@@ -558,7 +691,7 @@
     store.nums = e.target.checked; save();
     Tiles.setNumbers(store.nums); fillGuide();
     // 開いている画面の牌も描き直す
-    if (cur) render(); else if (intro) renderIntro(); else if (!view) home();
+    if (view === 4) renderSolo(); else if (cur) render(); else if (intro) renderIntro(); else if (!view) home();
   };
   const soundBtn = $('#soundBtn');
   const paintSound = () => soundBtn.setAttribute('aria-pressed', store.sound);
@@ -578,6 +711,8 @@
     if (d.act === 'hint') return hint();
     if (d.act === 'review') { Sound.tap(); return review(); }
     if (d.act === 'guide') return openGuide();
+    if (d.toss !== undefined) return toss(d.toss);
+    if (SOLO_ACTS[d.act]) return SOLO_ACTS[d.act]();
     if (d.act === 'yaku') { openGuide(); $('#yakuList').scrollIntoView(); return; }
     if (d.act === 'split') { cur.q.split = true; Sound.tap(); return render(); }
     if (d.act === 'intro') { Sound.tap(); return introPage(0); }
