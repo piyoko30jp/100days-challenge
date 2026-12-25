@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4eee1">
+  <title>麻雀びより｜はじめての麻雀ルール・役・待ち牌入門</title>
+  <meta name="description" content="麻雀びよりは、はじめての麻雀ルール・役・待ち牌をスマホで気軽に学べる無料の入門アプリ。面子（メンツ）パズル、役あてクイズ、待ち牌タップの3ステップを、1セット5問・1〜2分で練習できます。">
+  <link rel="canonical" href="https://piyoko30jp.github.io/100days-challenge/day15-mahjong-biyori/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="麻雀びより｜はじめての麻雀ルール・役・待ち牌入門">
+  <meta property="og:description" content="面子・役・待ち牌を、1セット5問のやさしいクイズで。はじめての方のための麻雀入門アプリです。">
+  <meta property="og:url" content="https://piyoko30jp.github.io/100days-challenge/day15-mahjong-biyori/">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <a class="icon-btn" href="../index.html" aria-label="100日チャレンジの作品一覧へ戻る">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5 7.500 12l7 7"/></svg>
+      </a>
+      <p class="top-title" id="topTitle">麻雀びより</p>
+      <button class="icon-btn" id="guideBtn" type="button" aria-label="牌とルールの早見表を開く">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.500C10 5 7 4.500 4 5v13.500c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V5c-3-.5-6 0-8 1.500zM12 6.500V20"/></svg>
+      </button>
+      <button class="icon-btn" id="soundBtn" type="button" aria-label="効果音" aria-pressed="true">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="m16 9.500 5 5m0-5-5 5"/></svg>
+      </button>
+    </header>
+
+    <main id="main"></main>
+
+    <nav class="tabs" aria-label="メニュー">
+      <button type="button" data-go="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.500 12 5l8 6.500V20h-5.500v-5h-5v5H4z"/></svg><span>ホーム</span></button>
+      <button type="button" data-go="1"><b aria-hidden="true">1</b><span>面子<small>ステップ1</small></span></button>
+      <button type="button" data-go="2"><b aria-hidden="true">2</b><span>役<small>ステップ2</small></span></button>
+      <button type="button" data-go="3"><b aria-hidden="true">3</b><span>待ち牌<small>ステップ3</small></span></button>
+    </nav>
+  </div>
+
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <div class="guide-body" tabindex="-1">
+      <h2 id="guideTitle">はじめての麻雀 早見表</h2>
+
+      <h3>麻雀牌の種類と読み方</h3>
+      <p>数字の牌が3種類（1〜9）と、字牌が7種類。同じ牌は4枚ずつあります。</p>
+      <h4>萬子（マンズ）</h4><div class="guide-tiles" data-tiles="123456789m"></div>
+      <h4>筒子（ピンズ）</h4><div class="guide-tiles" data-tiles="123456789p"></div>
+      <h4>索子（ソーズ）<small>1だけは鳥の絵です</small></h4><div class="guide-tiles" data-tiles="123456789s"></div>
+      <h4>字牌（ジハイ）<small>四角い枠の牌が「白」です</small></h4><div class="guide-tiles named" data-tiles="1234567z"></div>
+      <label class="switch"><input type="checkbox" id="numToggle"><span>牌のすみに数字を表示する</span></label>
+
+      <h3>アガリの形は「面子4組＋雀頭1組」</h3>
+      <p>手牌は13枚。1枚加えて合計14枚で、この形がそろうとアガリです。</p>
+      <div class="guide-sets">
+        <figure><div data-tiles="234m"></div><figcaption>面子<br>順子</figcaption></figure>
+        <figure><div data-tiles="567p"></div><figcaption>面子<br>順子</figcaption></figure>
+        <figure><div data-tiles="678s"></div><figcaption>面子<br>順子</figcaption></figure>
+        <figure><div data-tiles="777z"></div><figcaption>面子<br>刻子</figcaption></figure>
+        <figure><div data-tiles="55m"></div><figcaption>雀頭<br>（ジャントウ）</figcaption></figure>
+      </div>
+
+      <h3>まず覚えたい麻雀の役</h3>
+      <dl>
+        <dt>リーチ</dt><dd>鳴かずにあと1枚の形にして宣言する役。形に決まりがないので、迷ったらこれ。</dd>
+        <dt>タンヤオ</dt><dd>2〜8の牌だけで作る。</dd>
+        <dt>役牌（ヤクハイ）</dt><dd>白・發・中、場の風、自分の風のどれかを3枚。</dd>
+        <dt>ピンフ</dt><dd>4組とも順子、雀頭は役牌以外、最後は両面待ち。鳴くと消える。</dd>
+        <dt>チートイツ</dt><dd>違う牌のペアを7組。鳴くと作れない。</dd>
+        <dt>トイトイ</dt><dd>4組とも刻子。</dd>
+      </dl>
+
+      <h3>よく出てくる言葉</h3>
+      <dl>
+        <dt>テンパイ</dt><dd>あと1枚でアガリの形になる状態。</dd>
+        <dt>ロン</dt><dd>ほかの人が捨てた牌でアガること。</dd>
+        <dt>ツモ</dt><dd>自分で引いた牌でアガること。鳴いていなければ、それだけで役になります。</dd>
+        <dt>ポン・チー</dt><dd>ほかの人の捨て牌をもらって刻子や順子を作ること。「鳴く」ともいいます。</dd>
+        <dt>東場・南家</dt><dd>東場（トンバ）の「東」が場の風、南家（ナンチャ）の「南」が自分の風です。</dd>
+      </dl>
+    </div>
+    <button class="btn primary" id="guideClose" type="button">とじる</button>
+  </dialog>
+
+  <noscript>このアプリを使うには、ブラウザのJavaScriptを有効にしてください。</noscript>
+  <script src="tiles.js?v=1"></script>
+  <script src="engine.js?v=1"></script>
+  <script src="data.js?v=1"></script>
+  <script src="script.js?v=1"></script>
+</body>
+</html>
