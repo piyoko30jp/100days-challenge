@@ -50,7 +50,7 @@
   const tile = Tiles.html, name = Tiles.name;
   const names = list => list.map(name).join('・');
   const isRun = g => meldType(g) === 'run';
-  const groupLabel = g => g.length === 2 ? '雀頭' : isRun(g) ? '順子' : '刻子';
+  const groupLabel = g => g.length === 2 ? 'ペア' : isRun(g) ? '続き番号' : '同じ3枚';
   const MARU = '<svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="10"/></svg>';
   const SANKAKU = '<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 5 24 23H4z" stroke-linejoin="round"/></svg>';
 
@@ -70,14 +70,19 @@
     const seen = store.recent[step] || [];
     return shuffle(list).sort((a, b) => seen.includes(a.id) - seen.includes(b.id)).slice(0, n);
   };
+  const mastered = step => store.best[step] === SET;
   const newSet = step => {
     const lv = n => pick(BANK[step].filter(q => q.lv === n), 1, step);
     let list;
     if (step === 2) {
-      const judge = HANDS.filter(h => !h.vs);
+      const pool = HANDS.filter(h => mastered(2) || !h.hard), judge = pool.filter(h => !h.vs);
       const none = pick(judge.filter(h => !h.yaku), 2, 2), yes = pick(judge.filter(h => h.yaku), 1, 2);
-      const j = shuffle([...none, ...yes]), v = pick(HANDS.filter(h => h.vs), 2, 2);
+      const j = shuffle([...none, ...yes]), v = pick(pool.filter(h => h.vs), 2, 2);
       list = [j[0], v[0], j[1], v[1], j[2]];
+    } else if (step === 3 && !mastered(3)) {
+      // 満点をとるまでは、基本の待ちだけを出す
+      const [a, b] = pick(BANK[3].filter(q => q.lv === 1), 2, 3);
+      list = [a, ...lv(2), ...lv(3), b, ...lv(4)];
     } else list = [1, 2, 3, 4, 5].flatMap(lv);
     store.recent[step] = list.map(q => q.id);
     save();
@@ -107,14 +112,16 @@
       const closed = q.sets.flatMap((g, i) => q.open.includes(i) ? [] : g);
       q.hand = sort(without(closed, [q.win]));
       q.choices = src.vs
-        ? shuffle([src.yaku, src.vs]).map(k => ({ key: k, label: YAKU[k], sub: '' }))
+        ? shuffle([src.yaku, src.vs]).map(k => ({ key: k, label: YAKU[k], sub: YAKU_SHORT[k] }))
         : [{ key: 'yes', label: '役がある', sub: 'アガれる' }, { key: 'no', label: '役がない', sub: 'アガれない' }];
+      q.split = !mastered(2);
       q.right = src.vs ? src.yaku : src.yaku ? 'yes' : 'no';
     } else {
       q.hand = sort(tiles(src.t));
       q.waits = waits(q.hand);
       q.choices = waitChoices(q);
       q.sel = []; q.show = 0;
+      q.split = !mastered(3);
     }
     return q;
   };
@@ -150,14 +157,18 @@
 
   const home = () => {
     setTab(0, '');
-    cur = null;
-    const next = [1, 2, 3].find(s => store.best[s] === undefined);
+    cur = null; intro = null;
+    const next = store.intro && [1, 2, 3].find(s => store.best[s] === undefined);
+    const start = store.intro
+      ? '<button type="button" class="btn quiet" data-act="intro">はじめての体験をもう一度</button>'
+      : '<button type="button" class="btn primary first" data-act="intro">はじめての方はこちら<small>牌を触りながら3分で体験</small></button>';
     const mini = { 1: '345m', 2: '55z', 3: '46p' };
     show(`
       <div class="hero">${SCENE()}
         <h1>麻雀びより<span>はじめての麻雀ルール・役・待ち牌入門</span></h1>
-        <p>1セット5問、1〜2分。好きなところからどうぞ。</p>
+        <p>${store.intro ? '1セット5問、1〜2分。好きなところからどうぞ。' : 'ルールを知らなくて大丈夫。触って覚えましょう。'}</p>
       </div>
+      ${store.intro ? '' : start}
       <ul class="steps">${[1, 2, 3].map(s => {
         const l = LESSONS[s], best = store.best[s];
         return `<li><button type="button" class="step-card ${s === next ? 'next' : ''}" data-go="${s}">
@@ -167,14 +178,15 @@
       }).join('')}</ul>
       <div class="home-more">
         ${store.miss.length ? `<button type="button" class="btn" data-act="review">まちがえた問題をおさらい（${store.miss.length}問）</button>` : ''}
-        <button type="button" class="btn quiet" data-act="guide">牌の読み方とルールを見る</button>
+        <button type="button" class="btn quiet" data-act="guide">早見表を見る</button>
+        ${store.intro ? start : ''}
       </div>`);
   };
 
   const lesson = step => {
     const l = LESSONS[step];
     setTab(step, `ステップ${step}　${l.name}`);
-    cur = null;
+    cur = null; intro = null;
     show(`
       <div class="lesson-head"><h1>${l.lead}</h1></div>
       <ul class="points">${l.points.map(p => `<li class="${p.ok ? '' : 'ng'}"><span class="row">${p.tiles.split(' ').map(s => parse(s).map(t => tile(t)).join('')).join('<span class="gap"></span>')}</span><span><strong>${p.title}</strong><p>${p.text}</p></span></li>`).join('')}</ul>
@@ -194,7 +206,7 @@
   const progress = () => `<div class="progress"><ol aria-hidden="true">${cur.list.map((_, i) =>
     `<li class="${i < cur.results.length ? (cur.results[i] ? 'ok' : 'ng') : i === cur.i ? 'now' : ''}"></li>`).join('')}</ol><span>${cur.i + 1} / ${cur.list.length}問</span></div>`;
 
-  const answer = (ok, title, text) => `<div class="answer ${ok ? '' : 'ng'}" role="status"><h2>${ok ? MARU : SANKAKU}${title}</h2><p>${text}</p></div>
+  const answer = (ok, title, text) => `<div class="answer ${ok ? '' : 'ng'}" role="status"><h2>${ok ? MARU : SANKAKU}<span>${title}</span></h2><p>${text}</p></div>
     <button type="button" class="btn primary" data-act="next">${cur.i + 1 < cur.list.length ? 'つぎの問題へ' : '結果を見る'}</button>`;
 
   const groupsHtml = (groups, mark, bad, win, winAt) => `<div class="groups">${groups.map((g, i) => {
@@ -204,6 +216,7 @@
 
   const render = () => {
     const q = cur.q;
+    intro = null;
     setTab(cur.review ? 0 : q.step, cur.review ? 'おさらい' : `ステップ${q.step}　${LESSONS[q.step].name}`);
     const [ask, stage, zone] = [null, render1, render2, render3][q.step](q);
     show(`${progress()}<div class="ask">${ask}</div><div class="stage">${stage}</div><div class="zone">${zone}</div>`);
@@ -224,7 +237,7 @@
   // ---- ステップ1 ----
   const render1 = q => {
     const goal = q.src.goal;
-    const title = goal === 'run' ? '順子（続く3枚）を1組つくろう' : goal === 'triplet' ? '刻子（同じ3枚）を1組つくろう' : `全部使って面子を${q.n}組つくろう`;
+    const title = goal === 'run' ? '続き番号の3枚をさがそう' : goal === 'triplet' ? '同じ牌3枚をさがそう' : `全部使って3枚セットを${q.n}つ作ろう`;
     const boxes = `<div class="boxes" data-n="${q.n}">${q.boxes.map((b, i) => {
       const cls = i < q.at ? 'done' : i === q.at ? (q.warn ? 'now miss' : 'now') : '';
       return `<div class="box ${cls}">${[0, 1, 2].map(k => b[k] === undefined ? '<span class="cell"></span>' : tile(q.pool[b[k]].t)).join('')}</div>`;
@@ -234,7 +247,7 @@
       const chosen = !q.done && q.boxes[q.at].includes(i);
       return `<button type="button" class="pick ${q.hint === i ? 'hint' : ''}" data-pool="${i}" ${p.used ? 'disabled' : ''} ${chosen ? 'aria-pressed="true" style="opacity:.35"' : ''}>${tile(p.t)}</button>`;
     }).join('')}</div>`;
-    const kinds = q.done && [...new Set(q.boxes.map(b => meldType(b.map(i => q.pool[i].t)) === 'run' ? '順子' : '刻子'))].join('と');
+    const kinds = q.done && [...new Set(q.boxes.map(b => meldType(b.map(i => q.pool[i].t)) === 'run' ? '続き番号' : '同じ3枚'))].join('と');
     return [`<h1>${title}</h1>`, boxes + note,
       q.done ? answer(true, `${kinds}、できました`, q.src.tip) : `${pool}<button type="button" class="btn quiet" data-act="hint">ヒントを見る</button>`];
   };
@@ -242,8 +255,8 @@
   // なぜ面子にならないかを、選んだ3枚に合わせて1行で伝える
   const whyNot = three => {
     const s = sort(three), nums = s.map(t => +t[0]), kinds = new Set(s.map(t => t[1]));
-    if (kinds.has('z')) return kinds.size > 1 ? '字牌と数字の牌は、いっしょの組にできません' : '字牌に順番はありません。同じ牌3枚ならOK';
-    if (kinds.size > 1) return '絵柄の種類がまざっています。同じ種類でそろえましょう';
+    if (kinds.has('z')) return kinds.size > 1 ? '文字の牌と数字の牌は、いっしょのセットにできません' : '文字の牌に順番はありません。同じ牌3枚ならOK';
+    if (kinds.size > 1) return '絵柄がまざっています。同じ絵柄でそろえましょう';
     if (new Set(nums).size === 2) return 'おしい！ 3枚とも同じか、3つ続く数字にしましょう';
     if ([['1', '2', '9'], ['1', '8', '9']].some(w => w.join() === nums.join())) return '9と1はつながりません。8-9-1や9-1-2はNGです';
     return `${nums.join('-')}は数字が飛んでいます。ぴったり続く3枚を`;
@@ -276,7 +289,7 @@
     q.at++;
     q.note = '';
     Sound.ok();
-    if (q.at === q.n) finish(q); else q.note = `${type === 'run' ? '順子' : '刻子'}ができました。あと${q.n - q.at}組`;
+    if (q.at === q.n) finish(q); else q.note = `できました。あと${q.n - q.at}セット`;
     render();
   };
 
@@ -300,18 +313,18 @@
 
   // ---- ステップ2 ----
   const render2 = q => {
-    const rule = '<div class="table-rule"><span>東場・自分は南家</span><span>リーチなし</span><span>ロンでアガリ</span></div>';
-    const ask = `<h1>${q.src.vs ? 'この手についている役は？' : 'この手、役はある？'}</h1>`;
+    const rule = `<div class="table-rule"><span>役になる文字</span>${parse('12567z').map(t => tile(t)).join('')}</div>`;
+    const ask = `<h1>${q.src.vs ? 'この手の役はどっち？' : '役はある？ ない？'}</h1>${q.done ? '' : '<p>リーチは言っていません</p>'}`;
     if (q.done) {
       const bad = !q.src.yaku;
       const label = q.src.yaku ? `役は「${YAKU[q.src.yaku]}」` : '役なしの手です';
       const title = q.ok ? `正解！ ${label}` : `おしい！ ${label}`;
       return [ask, `<div class="card">${groupsHtml(q.sets, q.src.mark, bad, q.win, q.src.win[0])}</div>`, answer(q.ok, title, q.src.why)];
     }
-    const melds = q.open.length ? `<div class="melds">${q.open.map(i => `<div><p class="hand-label">${isRun(q.sets[i]) ? 'チー' : 'ポン'}した組</p><div class="set">${q.sets[i].map(t => tile(t)).join('')}</div></div>`).join('')}</div>` : '';
+    const melds = q.open.length ? `<div class="melds">${q.open.map(i => `<div><p class="hand-label">もらって作ったセット</p><div class="set">${q.sets[i].map(t => tile(t)).join('')}</div></div>`).join('')}</div>` : '';
     return [ask,
-      `<div class="card swipe">${rule}<div class="hand">${q.hand.map(t => `<span class="slot">${tile(t)}</span>`).join('')}<span class="slot">${tile(q.win, 'win')}<i>ロン</i></span></div>${melds}</div>`,
-      `<div class="swipe-note" aria-hidden="true"><span>← 左へスワイプ</span><span>右へスワイプ →</span></div>
+      `<div class="card swipe">${rule}${q.split ? groupsHtml(q.sets, [], false, q.win, -1) : `<div class="hand">${q.hand.map(t => `<span class="slot">${tile(t)}</span>`).join('')}<span class="slot">${tile(q.win, 'win')}<i>最後の1枚</i></span></div>${melds}`}</div>`,
+      `<button type="button" class="btn quiet" data-act="yaku">役の一覧を見る</button>
        <div class="two">${q.choices.map((c, i) => `<button type="button" class="btn" data-choice="${i}">${c.label}${c.sub ? `<small>${c.sub}</small>` : ''}</button>`).join('')}</div>`];
   };
 
@@ -348,23 +361,32 @@
   const waitText = q => {
     const w = q.waits, num = t => +t[0], n = num(w[0]), count = t => q.hand.filter(x => x === t).length;
     switch (q.src.kind) {
-      case 'ryanmen': return `${n + 1}-${n + 2}の両どなり、${names(w)}のどちらでも順子が完成。いちばんアガりやすい「両面（リャンメン）待ち」です。`;
-      case 'kanchan': return `${n - 1}と${n + 1}のあいだ、${name(w[0])}だけが当たり。「カンチャン待ち」といいます。`;
-      case 'penchan': return `${n === 3 ? '1-2' : '8-9'}につながるのは${name(w[0])}だけ。9と1はつながらないので、端の「ペンチャン待ち」になります。`;
-      case 'tanki': return `面子4組は完成ずみ。${name(w[0])}がもう1枚きて2枚になれば雀頭ができます。「単騎（タンキ）待ち」です。`;
-      case 'chiitoi': return `ペアが6組あるので、残った${name(w[0])}をもう1枚。7組のペアでアガる「チートイツ」の形です。`;
-      case 'shanpon': return `${names(w)}が2枚ずつ。どちらかが3枚になれば刻子、残った方が雀頭になる「シャンポン待ち」です。`;
-      case 'nobetan': return `4枚続きは、どちらの端も雀頭になれます。${name(w[0])}なら残り3枚が順子、${name(w[1])}でも同じ。「ノベタン」という形です。`;
-      case 'sanmen': return `5枚続きは、両端と真ん中の3種類が当たり。${names(w)}で待つ「三面（サンメン）待ち」です。`;
+      case 'ryanmen': return `${n + 1}-${n + 2}の両どなり、${names(w)}のどちらでも続き番号が完成。2種類でアガれる、うれしい形です。（両面待ち）`;
+      case 'kanchan': return `${n - 1}と${n + 1}のあいだ、${name(w[0])}だけがあてはまります。（カンチャン待ち）`;
+      case 'penchan': return `${n === 3 ? '1-2' : '8-9'}につながるのは${name(w[0])}だけ。9と1はつながりません。（ペンチャン待ち）`;
+      case 'tanki': return `3枚セット4つは完成ずみ。${name(w[0])}がもう1枚くれば、ペアができてゴールです。（単騎待ち）`;
+      case 'chiitoi': return `ペアが6つあるので、残った${name(w[0])}をもう1枚。ペア7つでアガる「チートイツ」の形です。`;
+      case 'shanpon': return `ペアが2つあるので、どちらかが3枚になればセット完成。残った方がペアになります。（シャンポン待ち）`;
+      case 'nobetan': return `4枚続きは、どちらの端もペアになれます。残りの3枚は続き番号。${names(w)}の2種類でアガれます。（ノベタン）`;
+      case 'sanmen': return `5枚続きは、両端と真ん中の3種類があてはまります。3種類でアガれる強い形です。（三面待ち）`;
       case 'pairplus': {
         const d = w.find(t => count(t) === 2);
-        return `${name(d)}の2枚を雀頭と見ると、残りの2枚が両面待ちに。${names(w)}の2種類でアガれます。`;
+        return `${name(d)}の2枚をペアと見ると、残りの2枚の両どなりがほしい牌に。${names(w)}の2種類でアガれます。`;
       }
       default: {
         const lone = w.find(t => count(t) === 1), rest = w.filter(t => t !== lone);
-        return `少し上級編。3枚の牌は、刻子と見れば${name(lone)}待ち、2枚を雀頭と見れば${names(rest)}待ちになります。`;
+        return `少し上級編。3枚ある牌を1セットと見れば、ほしいのは${name(lone)}。2枚だけペアと見れば、ほしいのは${names(rest)}です。`;
       }
     }
+  };
+
+  // 13枚をセットに分け、まだそろっていない組を目立たせる
+  const splitHand = q => {
+    const ex = explainWin(q.hand, q.waits[0]);
+    const groups = ex.groups.map((g, i) => i === ex.index ? without(g, [q.waits[0]]) : g);
+    const need = groups.map((g, i) => i === ex.index || (q.src.kind === 'shanpon' && g.length === 2));
+    const rest = groups.map((g, i) => i).sort((a, b) => need[a] - need[b]);
+    return `<div class="card"><div class="groups">${rest.map(i => `<div class="group ${need[i] ? 'need' : ''}"><div class="row">${groups[i].map(t => tile(t)).join('')}</div><small>${need[i] ? 'あと1枚' : 'OK'}</small></div>`).join('')}</div></div>`;
   };
 
   const render3 = q => {
@@ -373,11 +395,11 @@
       const w = q.waits[q.show], ex = explainWin(q.hand, w);
       const tabs = n > 1 ? `<div class="wait-tabs">${q.waits.map((t, i) => `<button type="button" data-show="${i}" aria-pressed="${i === q.show}">${name(t)}なら</button>`).join('')}</div>` : `<p class="stage-note">${name(w)}でアガると、この形</p>`;
       const mine = q.ok ? '' : `えらんだ牌は${names(sort(q.sel))}。`;
-      return ['<h1>当たり牌はどれ？</h1>', `<div class="card">${tabs}${groupsHtml(ex.groups, [ex.index], false, w, ex.index)}</div>`,
-        answer(q.ok, `${q.ok ? '正解！' : 'おしい！'} 当たりは${names(q.waits)}`, mine + waitText(q))];
+      return ['<h1>あと1枚！ どの牌がほしい？</h1>', `<div class="card">${tabs}${groupsHtml(ex.groups, [ex.index], false, w, ex.index)}</div>`,
+        answer(q.ok, `${q.ok ? '正解！' : 'おしい！'} ほしい牌は${names(q.waits)}`, mine + waitText(q))];
     }
-    return [`<h1>当たり牌を${n > 1 ? n + '種類' : '1つ'}えらぼう</h1><p>あと1枚でアガリの形になる牌はどれ？</p>`,
-      `<div class="card"><p class="hand-label">あなたの手牌（13枚）</p><div class="hand">${q.hand.map(t => tile(t)).join('')}</div></div>`,
+    return [`<h1>あと1枚！ どの牌がほしい？</h1><p>${n > 1 ? `正解は${n}種類。${n}つともえらんでね` : '正解は1種類です'}</p>`,
+      q.split ? splitHand(q) : `<div class="card"><p class="hand-label">あなたの牌（13枚）</p><div class="hand">${q.hand.map(t => tile(t)).join('')}</div></div><button type="button" class="btn quiet split-btn" data-act="split">セットに分けて見る</button>`,
       `<div class="choices">${q.choices.map((t, i) => `<button type="button" class="pick" data-wait="${i}" aria-pressed="${q.sel.includes(t)}">${tile(t)}</button>`).join('')}</div>
        ${n > 1 ? `<p class="ask" style="margin:0" role="status">${q.sel.length} / ${n} えらびました</p>` : ''}`];
   };
@@ -409,7 +431,7 @@
     const head = all ? '花まる、ぜんぶ正解です' : score >= s.list.length * .6 ? 'いい調子です' : '練習ひとつ、おつかれさま';
     const memo = m => {
       const src = BANK[m.step].find(q => q.id === m.id);
-      if (m.step === 1) return ['面子', src.tip];
+      if (m.step === 1) return ['3枚セット', src.tip];
       if (m.step === 2) return [src.yaku ? YAKU[src.yaku] : '役なしの手', src.why];
       return WAIT_MEMO[src.kind];
     };
@@ -431,16 +453,96 @@
     ryanmen: ['両面待ち', '続いた2枚の両どなりが当たり。待ちは2種類です。'],
     kanchan: ['カンチャン待ち', '4と6なら5、のように、あいだの1種類だけが当たりです。'],
     penchan: ['ペンチャン待ち', '1-2は3だけ、8-9は7だけ。9と1はつながりません。'],
-    tanki: ['単騎待ち', '面子が4組できていたら、残り1枚と同じ牌が当たりです。'],
-    chiitoi: ['チートイツの待ち', 'ペアが6組できていたら、残り1枚と同じ牌が当たりです。'],
-    shanpon: ['シャンポン待ち', 'ペアが2組あるときは、そのどちらも当たりです。'],
+    tanki: ['単騎待ち', '3枚セットが4つできていたら、残り1枚と同じ牌が当たりです。'],
+    chiitoi: ['チートイツの待ち', 'ペアが6つできていたら、残り1枚と同じ牌が当たりです。'],
+    shanpon: ['シャンポン待ち', 'ペアが2つあるときは、そのどちらも当たりです。'],
     nobetan: ['ノベタン', '4-5-6-7のような4枚続きは、両端の4と7が当たりです。'],
     sanmen: ['三面待ち', '3-4-5-6-7のような5枚続きは、2・5・8の3種類が当たりです。'],
-    pairplus: ['雀頭と両面の重なり', '4-4-5-6は、4-4を雀頭と見て4と7が当たりです。'],
-    tripletplus: ['刻子がらみの待ち', '4-4-4-5は、5の単騎と、3・6の両面が重なっています。']
+    pairplus: ['ペアがまざった形', '4-4-5-6は、4-4をペアと見て4と7が当たりです。'],
+    tripletplus: ['同じ3枚がまざった形', '4-4-4-5は、3・5・6の3種類が当たりです。']
   };
 
   const review = () => begin('review', shuffle(store.miss).slice(0, SET).map(x => { const [step, id] = x.split(':'); return { step: +step, id }; }), true);
+
+  // ---- はじめての体験 ----
+  let intro = null;   // { at, done, note, warn, turn, drawn, groups }
+  const introPage = at => {
+    intro = { at, done: false, note: '', warn: false };
+    if (INTRO[at].game) Object.assign(intro, { turn: 0, drawn: false, groups: INTRO_GAME.start.map(parse) });
+    cur = null;
+    renderIntro();
+  };
+  const renderIntro = () => {
+    const p = INTRO[intro.at], last = intro.at === INTRO.length - 1;
+    setTab(0, 'はじめての体験');
+    let stage = '', act = '', ready = true;
+    if (p.scene) stage = TABLE();
+    if (p.rows) stage = `<div class="kinds">${p.rows.map(([t, x]) => `<div><b>${t}</b><span>${parse(x).map(k => tile(k)).join('')}</span></div>`).join('')}</div>`;
+    if (p.groups) {
+      ready = intro.done;
+      stage = `<div class="groups ${p.groups.length === 1 ? 'big' : ''}">${p.groups.map(g => {
+        const open = g.endsWith('?');
+        return `<div class="group ${open ? (intro.done ? 'good' : 'need') : ''}"><div class="row">${parse(g).map(t => tile(t)).join('')}${open ? (intro.done ? tile(p.right, 'win') : '<span class="tile blank">？</span>') : ''}</div>${p.groups.length > 1 ? `<small>${parse(g).length === 3 ? '3枚セット' : 'ペア'}</small>` : ''}</div>`;
+      }).join('')}</div>`;
+      if (!ready) act = `<div class="choices">${p.options.split(' ').map(t => `<button type="button" class="pick" data-intro="${t}">${tile(t)}</button>`).join('')}</div>`;
+    }
+    if (p.game) {
+      ready = intro.done;
+      const t = INTRO_GAME.turns[intro.turn];
+      stage = `<div class="groups play">${intro.groups.map((g, i) => {
+        const fresh = intro.drawn && (t.join === i || (t.join === undefined && i === intro.groups.length - 1));
+        const cls = intro.done ? 'good' : g.length === 1 ? 'need' : '';
+        return `<div class="group ${cls}"><div class="row">${g.map((x, k) => {
+          const face = tile(x, fresh && k === g.length - 1 ? 'win' : '');
+          return intro.drawn && !intro.done ? `<button type="button" class="pick" data-throw="${i}">${face}</button>` : face;
+        }).join('')}</div></div>`;
+      }).join('')}</div>`;
+      if (!ready) act = intro.drawn ? '<p class="ask">いらない牌を、上からタップして捨てます</p>' : '<button type="button" class="btn primary" data-act="draw">1枚引く</button>';
+    }
+    if (p.call) stage = `<div class="call">「リーチ！」</div>`;
+    if (p.list) stage = `<ol class="recap">${p.list.map(x => `<li>${x}</li>`).join('')}</ol>`;
+    const note = intro.note || p.note || '';
+    show(`<div class="progress"><ol aria-hidden="true">${INTRO.map((_, i) => `<li class="${i < intro.at ? 'ok' : i === intro.at ? 'now' : ''}"></li>`).join('')}</ol><span>${intro.at + 1} / ${INTRO.length}</span></div>
+      <div class="ask intro"><h1>${p.title}</h1><p>${p.text}</p></div>
+      <div class="stage">${stage}<p class="box-name ${intro.warn ? 'warn' : ''}" role="status">${note}</p></div>
+      <div class="zone">${act}${ready ? `<button type="button" class="btn primary" data-act="intro-next">${last ? 'ステップ1をやってみる' : 'つぎへ'}</button>` : ''}
+      ${intro.at ? '<button type="button" class="btn quiet" data-act="intro-back">ひとつ戻る</button>' : ''}</div>`);
+  };
+  const introPick = t => {
+    const p = INTRO[intro.at];
+    intro.done = t === p.right;
+    intro.warn = !intro.done;
+    intro.note = intro.done ? p.ok : p.ng[t];
+    Sound[intro.done ? 'ok' : 'ng']();
+    renderIntro();
+  };
+  const introDraw = () => {
+    const t = INTRO_GAME.turns[intro.turn];
+    intro.drawn = true; intro.warn = false;
+    if (t.join === undefined) intro.groups.push([t.draw]); else intro.groups[t.join].push(t.draw);
+    intro.note = t.win || (t.join === undefined ? `${name(t.draw)}を引きました。仲間がいないようです` : `${name(t.draw)}を引いて、ペアができました！`);
+    intro.done = !!t.win;
+    Sound[t.join === undefined ? 'tap' : t.win ? 'end' : 'ok']();
+    renderIntro();
+  };
+  const introThrow = i => {
+    const t = INTRO_GAME.turns[intro.turn];
+    intro.warn = intro.groups[i][0] !== t.discard;
+    if (intro.warn) {
+      intro.note = 'それは仲間がいる牌。ひとりぼっちの牌を捨てましょう';
+      Sound.ng();
+      return renderIntro();
+    }
+    intro.groups.splice(i, 1);
+    intro.note = t.after; intro.drawn = false; intro.turn++;
+    Sound.tap();
+    renderIntro();
+  };
+  // 4人で卓を囲む絵
+  const TABLE = () => {
+    const seat = (r, c) => `<g transform="rotate(${r} 120 110)"><circle cx="120" cy="196" r="17" fill="${c}"/>${[0, 1, 2, 3, 4, 5, 6].map(i => `<rect x="${79 + i * 12}" y="152" width="10" height="14" rx="2" fill="#fffdf6" stroke="#cfc3a8"/>`).join('')}</g>`;
+    return `<svg class="table-art" viewBox="0 0 240 220" role="img" aria-label="4人で卓を囲んでいる絵"><rect x="45" y="35" width="150" height="150" rx="14" fill="#7f9667" stroke="#8a6a4c" stroke-width="7"/>${seat(0, '#b5675c')}${seat(90, '#a8977c')}${seat(180, '#8ba0b8')}${seat(270, '#c9a457')}<text x="120" y="201" font-size="12" fill="#fff" text-anchor="middle">自分</text></svg>`;
+  };
 
   // ---- 早見表と設定 ----
   const guide = $('#guide');
@@ -456,7 +558,7 @@
     store.nums = e.target.checked; save();
     Tiles.setNumbers(store.nums); fillGuide();
     // 開いている画面の牌も描き直す
-    if (cur) render(); else if (!view) home();
+    if (cur) render(); else if (intro) renderIntro(); else if (!view) home();
   };
   const soundBtn = $('#soundBtn');
   const paintSound = () => soundBtn.setAttribute('aria-pressed', store.sound);
@@ -476,6 +578,19 @@
     if (d.act === 'hint') return hint();
     if (d.act === 'review') { Sound.tap(); return review(); }
     if (d.act === 'guide') return openGuide();
+    if (d.act === 'yaku') { openGuide(); $('#yakuList').scrollIntoView(); return; }
+    if (d.act === 'split') { cur.q.split = true; Sound.tap(); return render(); }
+    if (d.act === 'intro') { Sound.tap(); return introPage(0); }
+    if (d.act === 'draw') return introDraw();
+    if (d.act === 'intro-back') { Sound.tap(); return introPage(intro.at - 1); }
+    if (d.act === 'intro-next') {
+      Sound.tap();
+      if (intro.at + 1 < INTRO.length) return introPage(intro.at + 1);
+      store.intro = true; save();
+      return go(1);
+    }
+    if (d.intro !== undefined) return introPick(d.intro);
+    if (d.throw !== undefined) return introThrow(+d.throw);
   });
 
   Tiles.setNumbers(store.nums);

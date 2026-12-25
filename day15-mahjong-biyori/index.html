@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4eee1">
   <title>麻雀びより｜はじめての麻雀ルール・役・待ち牌入門</title>
-  <meta name="description" content="麻雀びよりは、はじめての麻雀ルール・役・待ち牌をスマホで気軽に学べる無料の入門アプリ。面子（メンツ）パズル、役あてクイズ、待ち牌タップの3ステップを、1セット5問・1〜2分で練習できます。">
+  <meta name="description" content="麻雀びよりは、はじめての麻雀ルール・役・待ち牌をスマホで気軽に学べる無料の入門アプリ。牌を触りながら覚える「はじめての体験」と、面子（メンツ）・役・待ち牌の3ステップを、1セット5問・1〜2分で練習できます。">
   <link rel="canonical" href="https://piyoko30jp.github.io/100days-challenge/day15-mahjong-biyori/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="麻雀びより｜はじめての麻雀ルール・役・待ち牌入門">
   <meta property="og:description" content="面子・役・待ち牌を、1セット5問のやさしいクイズで。はじめての方のための麻雀入門アプリです。">
   <meta property="og:url" content="https://piyoko30jp.github.io/100days-challenge/day15-mahjong-biyori/">
-  <link rel="stylesheet" href="style.css?v=1">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <div class="app">
@@ -32,60 +32,64 @@
 
     <nav class="tabs" aria-label="メニュー">
       <button type="button" data-go="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.500 12 5l8 6.500V20h-5.500v-5h-5v5H4z"/></svg><span>ホーム</span></button>
-      <button type="button" data-go="1"><b aria-hidden="true">1</b><span>面子<small>ステップ1</small></span></button>
+      <button type="button" data-go="1"><b aria-hidden="true">1</b><span>3枚セット<small>ステップ1</small></span></button>
       <button type="button" data-go="2"><b aria-hidden="true">2</b><span>役<small>ステップ2</small></span></button>
-      <button type="button" data-go="3"><b aria-hidden="true">3</b><span>待ち牌<small>ステップ3</small></span></button>
+      <button type="button" data-go="3"><b aria-hidden="true">3</b><span>あと1枚<small>ステップ3</small></span></button>
     </nav>
   </div>
 
   <dialog id="guide" aria-labelledby="guideTitle">
     <div class="guide-body" tabindex="-1">
-      <h2 id="guideTitle">はじめての麻雀 早見表</h2>
+      <h2 id="guideTitle">早見表</h2>
 
-      <h3>麻雀牌の種類と読み方</h3>
-      <p>数字の牌が3種類（1〜9）と、字牌が7種類。同じ牌は4枚ずつあります。</p>
-      <h4>萬子（マンズ）</h4><div class="guide-tiles" data-tiles="123456789m"></div>
-      <h4>筒子（ピンズ）</h4><div class="guide-tiles" data-tiles="123456789p"></div>
-      <h4>索子（ソーズ）<small>1だけは鳥の絵です</small></h4><div class="guide-tiles" data-tiles="123456789s"></div>
-      <h4>字牌（ジハイ）<small>四角い枠の牌が「白」です</small></h4><div class="guide-tiles named" data-tiles="1234567z"></div>
+      <h3>麻雀牌の種類</h3>
+      <p>どの牌も、同じものが4枚ずつあります。</p>
+      <h4>漢字の数字<small>萬子（マンズ）</small></h4><div class="guide-tiles" data-tiles="123456789m"></div>
+      <h4>まるの数<small>筒子（ピンズ）</small></h4><div class="guide-tiles" data-tiles="123456789p"></div>
+      <h4>竹の棒の数<small>索子（ソーズ）　1だけは鳥の絵</small></h4><div class="guide-tiles" data-tiles="123456789s"></div>
+      <h4>文字の牌<small>字牌（ジハイ）　枠だけの牌が「白」</small></h4><div class="guide-tiles named" data-tiles="1234567z"></div>
       <label class="switch"><input type="checkbox" id="numToggle"><span>牌のすみに数字を表示する</span></label>
 
-      <h3>アガリの形は「面子4組＋雀頭1組」</h3>
-      <p>手牌は13枚。1枚加えて合計14枚で、この形がそろうとアガリです。</p>
+      <h3>ゴールの形</h3>
+      <p>3枚セットを4つ、ペアを1つ。ぜんぶで14枚です。</p>
       <div class="guide-sets">
-        <figure><div data-tiles="234m"></div><figcaption>面子<br>順子</figcaption></figure>
-        <figure><div data-tiles="567p"></div><figcaption>面子<br>順子</figcaption></figure>
-        <figure><div data-tiles="678s"></div><figcaption>面子<br>順子</figcaption></figure>
-        <figure><div data-tiles="777z"></div><figcaption>面子<br>刻子</figcaption></figure>
-        <figure><div data-tiles="55m"></div><figcaption>雀頭<br>（ジャントウ）</figcaption></figure>
+        <figure><div data-tiles="234m"></div><figcaption>続き番号</figcaption></figure>
+        <figure><div data-tiles="567p"></div><figcaption>続き番号</figcaption></figure>
+        <figure><div data-tiles="678s"></div><figcaption>続き番号</figcaption></figure>
+        <figure><div data-tiles="777z"></div><figcaption>同じ3枚</figcaption></figure>
+        <figure><div data-tiles="55m"></div><figcaption>ペア</figcaption></figure>
       </div>
 
-      <h3>まず覚えたい麻雀の役</h3>
+      <h3 id="yakuList">まず覚えたい麻雀の役</h3>
+      <p>ゴールの形に加えて、どれか1つが必要です。</p>
       <dl>
-        <dt>リーチ</dt><dd>鳴かずにあと1枚の形にして宣言する役。形に決まりがないので、迷ったらこれ。</dd>
-        <dt>タンヤオ</dt><dd>2〜8の牌だけで作る。</dd>
-        <dt>役牌（ヤクハイ）</dt><dd>白・發・中、場の風、自分の風のどれかを3枚。</dd>
-        <dt>ピンフ</dt><dd>4組とも順子、雀頭は役牌以外、最後は両面待ち。鳴くと消える。</dd>
-        <dt>チートイツ</dt><dd>違う牌のペアを7組。鳴くと作れない。</dd>
-        <dt>トイトイ</dt><dd>4組とも刻子。</dd>
+        <dt>リーチ</dt><dd>あと1枚になったら「リーチ」と言う。ほかの人の牌をもらっていないときだけ使えます。</dd>
+        <dt>タンヤオ</dt><dd>2〜8だけでそろえる。1・9・文字は使わない。</dd>
+        <dt>役牌（ヤクハイ）</dt><dd>役になる文字を3枚。このアプリでは東・南・白・發・中です。</dd>
+        <dt>トイトイ</dt><dd>4セットとも「同じ3枚」にする。</dd>
+        <dt>チートイツ</dt><dd>違うペアを7つ集める。3枚セットはいりません。</dd>
+        <dt>ピンフ<small>慣れてから</small></dt><dd>4セットとも続き番号。ペアは役になる文字以外で、最後は4・5に3か6を待つような形。ほかの人の牌をもらうと消えます。</dd>
       </dl>
 
-      <h3>よく出てくる言葉</h3>
-      <dl>
-        <dt>テンパイ</dt><dd>あと1枚でアガリの形になる状態。</dd>
-        <dt>ロン</dt><dd>ほかの人が捨てた牌でアガること。</dd>
-        <dt>ツモ</dt><dd>自分で引いた牌でアガること。鳴いていなければ、それだけで役になります。</dd>
-        <dt>ポン・チー</dt><dd>ほかの人の捨て牌をもらって刻子や順子を作ること。「鳴く」ともいいます。</dd>
-        <dt>東場・南家</dt><dd>東場（トンバ）の「東」が場の風、南家（ナンチャ）の「南」が自分の風です。</dd>
-      </dl>
+      <details>
+        <summary>本で見かける言葉</summary>
+        <dl>
+          <dt>面子（メンツ）</dt><dd>3枚セットのこと。続き番号は「順子（シュンツ）」、同じ3枚は「刻子（コーツ）」。</dd>
+          <dt>雀頭（ジャントウ）</dt><dd>ペアのこと。</dd>
+          <dt>テンパイ</dt><dd>あと1枚でゴールになる状態。待っている牌が「待ち牌」です。</dd>
+          <dt>ツモ・ロン</dt><dd>自分で引いてアガるのがツモ、ほかの人が捨てた牌でアガるのがロン。</dd>
+          <dt>ポン・チー</dt><dd>ほかの人が捨てた牌をもらってセットを作ること。</dd>
+          <dt>場の風・自分の風</dt><dd>東南西北のうち、そのとき役になる文字。ゲームの進み方と席で変わります。このアプリは東と南に固定しています。</dd>
+        </dl>
+      </details>
     </div>
     <button class="btn primary" id="guideClose" type="button">とじる</button>
   </dialog>
 
   <noscript>このアプリを使うには、ブラウザのJavaScriptを有効にしてください。</noscript>
-  <script src="tiles.js?v=1"></script>
-  <script src="engine.js?v=1"></script>
-  <script src="data.js?v=1"></script>
-  <script src="script.js?v=1"></script>
+  <script src="tiles.js?v=5"></script>
+  <script src="engine.js?v=5"></script>
+  <script src="data.js?v=5"></script>
+  <script src="script.js?v=5"></script>
 </body>
 </html>
