@@ -28,7 +28,7 @@
   // data.js に反映済みの修正は、手元の修正一覧から外す
   PLACES.forEach((p) => {
     const f = store.fix[p.kanji];
-    if (f && f.p === p.accentPattern && !!f.v === p.verified) delete store.fix[p.kanji];
+    if (f && f.ph !== false && f.p === p.accentPattern && !!f.v === p.verified) delete store.fix[p.kanji];
   });
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* 保存できない環境でも練習は続けられる */ }
@@ -49,8 +49,12 @@
     return f && Number.isInteger(f.p) && f.p >= 0 && f.p <= moras(p.kana).length ? f.p : p.accentPattern;
   };
   const verifiedOf = (p) => (store.fix[p.kanji] ? !!store.fix[p.kanji].v : p.verified);
-  const accType = (p) => typeOf(patternOf(p), moras(p.kana).length);
-  const badge = (t) => `<span class="badge t${TYPES.indexOf(t)}">${t}</span>`;
+  // 高い山が2つ以上に分かれる語（自分で1つの型に直したときは、そちらを使う）
+  const phrasesOf = (p) => (p.accentPhrases && store.fix[p.kanji]?.ph !== false ? p.accentPhrases : null);
+  const accType = (p) => (phrasesOf(p)
+    ? phrasesOf(p).map(([k, a]) => typeOf(a, moras(k).length)).join('＋')
+    : typeOf(patternOf(p), moras(p.kana).length));
+  const badge = (t) => `<span class="badge t${t.includes('＋') ? 2 : TYPES.indexOf(t)}">${t}</span>`;
 
   const describe = (kana, n) => {
     const m = moras(kana);
@@ -63,11 +67,29 @@
   // i番目（0から）の拍が高いか
   const isHigh = (n, i) => (n === 0 ? i > 0 : n === 1 ? i === 0 : i > 0 && i < n);
 
+  // 各拍（最後は助詞）の高低と、下がる位置の一覧
+  function shapeOf(kana, n, phrases) {
+    const highs = [];
+    const drops = [];
+    const list = phrases || [[kana, n]];
+    list.forEach(([k, a], j) => {
+      const len = moras(k).length;
+      if (a > 0) drops.push(highs.length + a);
+      for (let i = 0; i < len + (j === list.length - 1 ? 1 : 0); i++) highs.push(isHigh(a, i));
+    });
+    return { highs, drops };
+  }
+  const accentOf = (p, opt = {}) => accentSVG(p.kana, patternOf(p), { ...opt, phrases: phrasesOf(p) });
+  const describeOf = (p) => (phrasesOf(p)
+    ? `${phrasesOf(p).map(([k, a]) => `「${k}」は「${moras(k).filter((_, i) => isHigh(a, i)).join('')}」`).join('、')}が高くなります。間を空けずに続けて読みます。`
+    : describe(p.kana, patternOf(p)));
+
   // かなの上に、上がり・下がりのカギ線を描く。末尾の（が）は平板と尾高を見分けるため
-  function accentSVG(kana, n, { size = 28, particle = true } = {}) {
+  function accentSVG(kana, n, { size = 28, particle = true, phrases = null } = {}) {
     const m = moras(kana);
     const len = m.length;
-    const high = (i) => isHigh(n, i);
+    const { highs, drops } = shapeOf(kana, n, phrases);
+    const high = (i) => highs[i];
     const total = len + (particle ? 1 : 0);
     const w = m.map((x) => size * (x.length > 1 ? 1.75 : 1.2));
     if (particle) w.push(size * 1.5);
@@ -90,16 +112,15 @@
     }
     let tail = '';
     for (let i = 0; i < total; i++) if (!high(i)) tail += `M${pos[i] + 2} ${low}H${pos[i + 1] - 2}`;
-    let drop = '';
-    if (n > 0) {
-      const x = pos[n];
+    const drop = drops.map((d) => {
+      const x = pos[d];
       const a = size * 0.17;
-      drop = `<path class="fall" stroke-width="${sw}" d="M${x} ${top}V${low}"/><path class="drop" d="M${x - a} ${low - a * 0.4}h${a * 2}l${-a} ${a * 1.5}z"/>`;
-    }
+      return `<path class="fall" stroke-width="${sw}" d="M${x} ${top}V${low}"/><path class="drop" d="M${x - a} ${low - a * 0.4}h${a * 2}l${-a} ${a * 1.5}z"/>`;
+    }).join('');
     const txt = m.map((x, i) => `<text x="${pos[i] + w[i] / 2}" y="${base}" font-size="${size}">${x}</text>`).join('')
       + (particle ? `<text class="ptc" x="${pos[len] + w[len] / 2}" y="${base}" font-size="${size * 0.62}">(が)</text>` : '');
     const H = size * 2.05;
-    return `<svg class="acc" width="${W.toFixed(1)}" height="${H.toFixed(1)}" viewBox="0 0 ${W.toFixed(1)} ${H.toFixed(1)}" role="img" aria-label="${kana}、${typeOf(n, len)}${n ? `、${m[n - 1]}のあとで下がる` : ''}">`
+    return `<svg class="acc" width="${W.toFixed(1)}" height="${H.toFixed(1)}" viewBox="0 0 ${W.toFixed(1)} ${H.toFixed(1)}" role="img" aria-label="${kana}、${phrases ? '' : `${typeOf(n, len)}、`}${drops.length ? `${drops.map((d) => `${d}拍目の${m[d - 1]}`).join('と')}のあとで下がる` : '下がらない'}">`
       + `<path class="tail" stroke-width="${sw * 0.6}" d="${tail}"/><path class="hi" stroke-width="${sw}" d="${hi}"/>${drop}${txt}</svg>`;
   }
 
@@ -129,7 +150,7 @@
     say('');
     audio ||= new AC();
     if (audio.state === 'suspended') audio.resume();
-    const n = patternOf(p);
+    const { highs } = shapeOf(p.kana, patternOf(p), phrasesOf(p));
     const len = moras(p.kana).length;
     const osc = audio.createOscillator();
     const filter1 = audio.createBiquadFilter();
@@ -144,7 +165,7 @@
     const timers = [];
     for (let i = 0; i <= len; i++) { // 最後の1つは助詞「が」
       const t = t0 + i * BEAT;
-      const hz = isHigh(n, i) ? HIGH_HZ : LOW_HZ;
+      const hz = highs[i] ? HIGH_HZ : LOW_HZ;
       if (i === 0) osc.frequency.setValueAtTime(hz, t);
       else osc.frequency.setTargetAtTime(hz, t, 0.012);
       const vol = i === len ? 0.13 : 0.24;
@@ -170,7 +191,7 @@
     const el = $('.voice-msg', btn.closest('.detail'));
     stopSound();
     el.hidden = true;
-    voice = new Audio(`voice/${id}-${patternOf(p)}.mp3?v=2`);
+    voice = new Audio(`voice/${id}-${phrasesOf(p) ? 'p' : patternOf(p)}.mp3?v=2`);
     voice.play().catch((e) => {
       if (e.name === 'AbortError') return;
       el.textContent = '音声を再生できませんでした。通信の状態を確かめて、もう一度押してください。';
@@ -301,8 +322,8 @@
     const n = patternOf(p);
     box.innerHTML = `<div class="detail">
       <div class="d-head"><div><h2>${esc(p.kanji)}</h2><p class="meta">${esc(p.area)}｜${esc(p.category)}</p></div>${starBtn(p)}</div>
-      <div class="accrow">${accentSVG(p.kana, n, { size: 30 })}${badge(accType(p))}</div>
-      <p class="how">${describe(p.kana, n)}</p>
+      <div class="accrow">${accentOf(p, { size: 30 })}${badge(accType(p))}</div>
+      <p class="how">${describeOf(p)}</p>
       ${basisLine(p)}
       <p class="note">${esc(p.note)}</p>
       <div class="btns">
@@ -314,7 +335,7 @@
       <p class="basis voice-msg" hidden></p>
       <details data-fixbox><summary>辞書で確認した・アクセントを直す</summary><div class="fix">
         <p>下がる位置を選ぶと、この練習帳の図とクイズに反映されます。</p>
-        <div class="fix-opts">${moras(p.kana).concat('').map((_, i) => `<button type="button" data-fix="${i}" aria-pressed="${i === n}">${accentSVG(p.kana, i, { size: 15 })}</button>`).join('')}</div>
+        <div class="fix-opts">${moras(p.kana).concat('').map((_, i) => `<button type="button" data-fix="${i}" aria-pressed="${!phrasesOf(p) && i === n}">${accentSVG(p.kana, i, { size: 15 })}</button>`).join('')}</div>
         <label class="check"><input type="checkbox" data-verify ${verifiedOf(p) ? 'checked' : ''}> 辞書で確認済みにする</label>
         ${store.fix[p.kanji] ? '<button type="button" class="link" data-act="unfix">最初の内容に戻す</button>' : ''}
       </div></details>
@@ -343,7 +364,7 @@
       return refreshKeep();
     }
     const n = b.dataset.fix;
-    if (n !== undefined) store.fix[p.kanji] = { p: +n, v: verifiedOf(p) };
+    if (n !== undefined) store.fix[p.kanji] = { p: +n, v: verifiedOf(p), ...(p.accentPhrases && { ph: false }) };
     else if (b.dataset.act === 'unfix') delete store.fix[p.kanji];
     else return;
     save();
@@ -351,7 +372,7 @@
   });
   $('#detail').addEventListener('change', (e) => {
     if (!e.target.matches('[data-verify]') || !current) return;
-    store.fix[current.kanji] = { p: patternOf(current), v: e.target.checked };
+    store.fix[current.kanji] = { p: patternOf(current), v: e.target.checked, ...(current.accentPhrases && { ph: !!phrasesOf(current) }) };
     save();
     refreshKeep(true);
   });
@@ -385,12 +406,12 @@
     const items = pool(true);
     $('#stage').innerHTML = fixBox() + `<p class="count">${items.length}語</p>` + (items.length
       ? `<ul class="list">${items.map((p) => `<li><button type="button" class="row" data-k="${esc(p.kanji)}" ${p === current ? 'aria-current="true"' : ''}>
-          <span class="kj">${esc(p.kanji)}${has('learned', p) ? '<span class="ok">✓ 覚えた</span>' : ''}</span>${accentSVG(p.kana, patternOf(p), { size: 15, particle: false })}${badge(accType(p))}</button>${starBtn(p)}</li>`).join('')}</ul>`
+          <span class="kj">${esc(p.kanji)}${has('learned', p) ? '<span class="ok">✓ 覚えた</span>' : ''}</span>${accentOf(p, { size: 15, particle: false })}${badge(accType(p))}</button>${starBtn(p)}</li>`).join('')}</ul>`
       : emptyBox());
   }
   // 自分で直した・確認済みにした地名を、data.js に反映できる形で取り出す
   const fixed = () => PLACES.filter((p) => store.fix[p.kanji]);
-  const fixText = () => fixed().map((p) => `${p.kanji}（${p.kana}） ${patternOf(p)} ${accType(p)}${verifiedOf(p) ? ' 辞書確認済み' : ''}`).join('\n');
+  const fixText = () => fixed().map((p) => `${p.kanji}（${p.kana}） ${phrasesOf(p) ? phrasesOf(p).map((x) => x.join('')).join('＋') : patternOf(p)} ${accType(p)}${verifiedOf(p) ? ' 辞書確認済み' : ''}`).join('\n');
   const fixBox = () => (fixed().length ? `<div class="fixbox"><span>自分で直した地名：<b>${fixed().length}語</b></span>
     <button type="button" class="btn main" data-act="copyfix">直した内容をコピー</button>
     <p class="basis" id="copyMsg" role="status" hidden></p></div>` : '');
@@ -416,7 +437,8 @@
   }
 
   /* ---------- クイズ ---------- */
-  const quizPool = () => pool().filter((p) => !quizOpt.verifiedOnly || verifiedOf(p));
+  // 山が2つある語は型が1つに決まらないので、型当てには出さない
+  const quizPool = (kind) => pool().filter((p) => (!quizOpt.verifiedOnly || verifiedOf(p)) && (kind !== 'type' || !phrasesOf(p)));
 
   function renderQuizStart() {
     const n = quizPool().length;
@@ -424,7 +446,7 @@
     $('#stage').innerHTML = `<div class="panel"><h2>どちらを練習しますか？</h2>
       <div class="choice">
         <button type="button" data-kind="yomi" ${dis}><b>読み方当て</b><span>漢字を見て、正しい読みを選ぶ</span></button>
-        <button type="button" data-kind="type" ${dis}><b>アクセントの型当て</b><span>高低の図を見くらべて、合うものを選ぶ</span></button>
+        <button type="button" data-kind="type" ${quizPool('type').length ? '' : 'disabled'}><b>アクセントの型当て</b><span>高低の図を見くらべて、合うものを選ぶ</span></button>
       </div>
       <p class="count" style="margin-top:12px">${n ? `${n}語の中から${Math.min(SET_SIZE, n)}問出します。上の条件で範囲をしぼれます。` : filter.star ? '★の付いた地名がまだありません。「要復習だけ」を外すと始められます。' : '条件に合う地名がありません。条件を変えてください。'}</p>
       <details ${quizOpt.open ? 'open' : ''}><summary>出し方を変える（いまは${quizOpt.choices}択・制限時間${quizOpt.timed ? 'あり' : 'なし'}）</summary><div class="opts">
@@ -436,7 +458,7 @@
   const seg = (title, key, opts) => `<fieldset class="seg"><legend>${title}</legend>${opts.map(([v, t]) => `<label><input type="radio" name="${key}" value="${v}" ${+quizOpt[key] === v ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>`;
 
   function startQuiz(kind, places) {
-    quiz = { kind, qs: places || shuffle(quizPool()).slice(0, SET_SIZE), i: 0, ok: 0, miss: [], answered: false, done: false };
+    quiz = { kind, qs: places || shuffle(quizPool(kind)).slice(0, SET_SIZE), i: 0, ok: 0, miss: [], answered: false, done: false };
     nextQuestion();
   }
 
@@ -541,11 +563,10 @@
     if (!deck) deck = { items: shuffle(pool()), i: 0, open: false };
     if (!deck.items.length) { $('#stage').innerHTML = emptyBox(); return; }
     const p = deck.items[deck.i];
-    const n = patternOf(p);
     $('#stage').innerHTML = `<p class="count">${deck.i + 1} / ${deck.items.length}枚目</p>
       <button type="button" class="flash ${deck.open ? 'open' : ''}" data-act="flip" aria-expanded="${deck.open}">
         <span class="big">${esc(p.kanji)}</span>
-        ${deck.open ? `${accentSVG(p.kana, n, { size: 34 })}${badge(accType(p))}<span class="n">${esc(p.note)}</span>` : '<span class="tap">押すと、読みとアクセントが出ます</span>'}
+        ${deck.open ? `${accentOf(p, { size: 34 })}${badge(accType(p))}<span class="n">${esc(p.note)}</span>` : '<span class="tap">押すと、読みとアクセントが出ます</span>'}
       </button>
       <div class="card-btns">
         ${deck.open ? `<button type="button" class="btn" data-act="c-review">★ 要復習、次へ</button><button type="button" class="btn main" data-act="c-ok">覚えた、次へ</button>` : ''}
@@ -578,7 +599,7 @@
     else if (d.miss) show(byKanji(d.miss));
     else if (d.act === 'next') { quiz.i++; quiz.i < quiz.qs.length ? nextQuestion() : finishQuiz(); }
     else if (d.act === 'retry') startQuiz(quiz.kind, shuffle(quiz.miss));
-    else if (d.act === 'again') { if (quizPool().length) startQuiz(quiz.kind); else quitQuiz(); }
+    else if (d.act === 'again') { if (quizPool(quiz.kind).length) startQuiz(quiz.kind); else quitQuiz(); }
     else if (d.act === 'quit') quitQuiz();
     else if (d.act === 'clear') clearFilter();
     else if (d.act === 'copyfix') copyFix();

@@ -53,11 +53,19 @@ def bounds(lb):
         h.synthesize_from_strings(lb[:last+1]); ends.append(len(h.get_generated_speech())); h.refresh()
     h.synthesize_from_strings(lb[:1]); b0=len(h.get_generated_speech()); h.refresh()
     return [b0]+ends
-def target(a,n,B,N):
+def phrase_levels(ph):
+    out=[]
+    for i,(k,a) in enumerate(ph):
+        out+=[(HI if i==0 else HI-1) if ((z>0) if a==0 else (z==0) if a==1 else (0<z<a)) else LO for z in range(len(moras(k)))]
+    return out
+def target(a,n,B,N,ph=None):
     """5ms刻みの目標の高さ（Hz）：図の高低＋全体のゆるやかな下降"""
     T=np.arange(0,N,SR//200); z=np.clip(np.searchsorted(B,T,'right')-1,0,n-1)
     hi=(z>0) if a==0 else (z==0) if a==1 else ((z>0)&(z<a))
-    v=np.where(hi,HI,LO).astype(float); k=np.exp(-.5*(np.arange(-20,21)/5.)**2); k/=k.sum()
+    v=np.where(hi,HI,LO).astype(float)
+    if ph:   # 高い山が2つ以上ある語。2つめからは少し低くする
+        v=np.array(phrase_levels(ph))[z]
+    k=np.exp(-.5*(np.arange(-20,21)/5.)**2); k/=k.sum()
     v=np.convolve(np.pad(v,20,'edge'),k,'valid'); v=np.roll(v,3); v[:3]=v[3]
     v-=2.0*np.clip((T-B[0])/(B[-1]-B[0]),0,1)
     return BASE*2**(v/12)
@@ -80,6 +88,7 @@ def psola(x,F,tg):
         y[o:o+len(g)]+=g*w
         t+=SR/at(tg,mk[i]) if vo[i] else P
     return y[:int(N*SLOW)]
+PH={k:json.loads(v) for k,v in re.findall(r'kana: "(.*?)",[^\n]*?accentPhrases: (\[\[.*?\]\])',open(DATA,encoding='utf-8').read())}
 rows=re.findall(r'kanji: "(.*?)", kana: "(.*?)", accentPattern: (\d+)',open(DATA,encoding='utf-8').read())
 kanas=list(dict.fromkeys(r[1] for r in rows)); used={(k,int(a)) for _,k,a in rows}
 if ONLY: kanas=[k for k in kanas if k in ONLY]
@@ -87,15 +96,16 @@ os.makedirs(OUT,exist_ok=True); idx={};tot=0;cnt=0;rep=[];t0=time.time()
 for i,k in enumerate(kanas):
     n=len(moras(k)); idx[k]=f'{i+1:03d}'
     if PART and i%PART[0][1]!=PART[0][0]: continue
-    for a in range(n+1):
-        x,lb=synth(k,a); B=bounds(lb)
-        F0=f0(x); x=psola(x,F0,target(a,n,B,len(x))); B=[int(q*SLOW) for q in B]
+    for a in [*range(n+1),*(['p'] if k in PH else [])]:
+        ph=PH[k] if a=='p' else None
+        x,lb=synth(k,n if ph else a); B=bounds(lb)
+        F0=f0(x); x=psola(x,F0,target(n if ph else a,n,B,len(x),ph)); B=[int(q*SLOW) for q in B]
         F=12*np.log2(f0(x)/BASE); P=[]
         for z in range(n):
             q0,q1=B[z],B[z+1]; w=F[int((q0+.45*(q1-q0))/240):int((q0+.95*(q1-q0))/240)]
             P.append(float(np.median(w[~np.isnan(w)])) if (~np.isnan(w)).sum()>2 else None)
         P=[None if q is None else q+2.0*(z+.7)/n for z,q in enumerate(P)]   # ゆるやかな下降の分を戻す
-        want=[(z>0) if a==0 else (z==0) if a==1 else (0<z<a) for z in range(n)]
+        want=[v>3 for v in phrase_levels(ph)] if ph else [(z>0) if a==0 else (z==0) if a==1 else (0<z<a) for z in range(n)]
         good=all(q is None or (q>3)==w for q,w in zip(P,want))
         rep.append((k,a,n,0,0,good,P))
         x=x[max(0,B[0]-int(.05*SR)):B[-1]+int(.05*SR)]; e=int(.01*SR); x[:e]*=np.linspace(0,1,e); x[-e:]*=np.linspace(1,0,e)

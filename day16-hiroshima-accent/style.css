@@ -181,6 +181,8 @@ footer{max-width:1280px;margin:0 auto;padding:16px 24px 32px;color:var(--sub);fo
   .filters{grid-template-columns:1fr 1fr}
   .star-filter{grid-column:1/-1}
   .list{max-height:none;overflow:visible}
+  .row{grid-template-columns:minmax(0,1fr) auto}
+  .row .acc{grid-area:2/1/3/3;justify-self:start}
   /* 一覧：地図→一覧の順。地名を選ぶと詳細だけの画面になる */
   body[data-mode=list] .right{order:-1}
   body[data-mode=list]:not(.show-detail) #detail{display:none}

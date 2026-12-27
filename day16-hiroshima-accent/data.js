@@ -5,6 +5,8 @@
    accentPattern アクセント核の位置。0=平板、1=頭高、2=2拍目のあとで下がる…
                  「きゃ・しゅ・ちょ」は1拍、「っ・ん・う（長音）」も1拍と数えます
    accentType    平板 / 頭高 / 中高 / 尾高（画面では accentPattern から自動判定。読みやすさのための控え）
+   accentPhrases （ある語だけ）高い山が2つ以上に分かれるとき、[読み, 核の位置] を順に並べる。
+                 図・声・音はこちらを優先する。型が1つに決まらないので「型当て」には出ない
    category      CATEGORIES のどれか
    area          AREAS のどれか
    mapX, mapY    地図（620×560）の座標
@@ -42,7 +44,7 @@ const PLACES = [
   { kanji: "坂町", kana: "さかちょう", accentPattern: 2, accentType: "中高", category: "市・町", area: "西部・安芸郡", mapX: 210, mapY: 397, basis: "規則", reviewed: true, verified: false, wrong: ["さかまち", "ばんちょう", "さかえちょう"], note: "「さかまち」ではなく「さかちょう」。広島市と呉市の間にあります。" },
   { kanji: "安芸太田町", kana: "あきおおたちょう", accentPattern: 5, accentType: "中高", category: "市・町", area: "北部", mapX: 102, mapY: 275, basis: "規則", reviewed: true, verified: false, wrong: ["あきおおだちょう", "あきおおたまち", "あきふとたちょう"], note: "「おおた」は濁りません。「町」は「ちょう」。県内の自治体の「町」はすべて「ちょう」と読みます。" },
   { kanji: "北広島町", kana: "きたひろしまちょう", accentPattern: 6, accentType: "中高", category: "市・町", area: "北部", mapX: 220, mapY: 228, basis: "規則", reviewed: true, verified: false, wrong: ["きたひろしまし", "ほくひろしまちょう", "きたひろしままち"], note: "北海道の「北広島市」と混同しやすい名前。広島県は「町（ちょう）」です。" },
-  { kanji: "大崎上島町", kana: "おおさきかみじまちょう", accentPattern: 1, accentType: "頭高", category: "市・町", area: "呉・竹原", mapX: 370, mapY: 438, basis: "担当者", reviewed: true, verified: false, wrong: ["おおさきうえしまちょう", "おおさきかみしまちょう", "おおさきじょうとうちょう"], note: "「かみじま」と濁ります。長い名前なので、途中で切らずひと息で。" },
+  { kanji: "大崎上島町", kana: "おおさきかみじまちょう", accentPattern: 1, accentType: "頭高＋中高", accentPhrases: [["おおさき", 1], ["かみじまちょう", 4]], category: "市・町", area: "呉・竹原", mapX: 370, mapY: 438, basis: "担当者", reviewed: true, verified: false, wrong: ["おおさきうえしまちょう", "おおさきかみしまちょう", "おおさきじょうとうちょう"], note: "「かみじま」と濁ります。「おおさき」と「かみじまちょう」に高い山が1つずつあります。間を空けずに続けて読みます。" },
   { kanji: "世羅町", kana: "せらちょう", accentPattern: 2, accentType: "中高", category: "市・町", area: "東広島・三原・尾道", mapX: 427, mapY: 270, basis: "規則", reviewed: true, verified: false, wrong: ["せらまち", "よらちょう", "せいらちょう"], note: "高校駅伝のニュースでもよく出る「世羅」。「町」は「ちょう」です。" },
   { kanji: "神石高原町", kana: "じんせきこうげんちょう", accentPattern: 7, accentType: "中高", category: "市・町", area: "福山・府中", mapX: 504, mapY: 213, basis: "規則", reviewed: true, verified: false, wrong: ["かみいしこうげんちょう", "しんせきこうげんちょう", "じんせきたかはらちょう"], note: "「しんせき」ではなく「じんせき」。「高原」は「こうげん」です。" },
   // ───── 広島市の区・地区 ─────
