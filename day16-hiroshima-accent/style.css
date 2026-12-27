@@ -95,7 +95,10 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;max
 .d-head .star{height:48px;border-radius:8px}
 .meta{color:var(--sub);font-size:.875rem}
 .accrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:10px 0 6px}
-.how{font-size:.9375rem}
+.typeline{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.flash .typeline{justify-content:center}
+.sign{font-size:1.0625rem;letter-spacing:.02em}
+.sign i{font-style:normal;font-weight:700;color:var(--drop)}
 .basis{margin-top:4px;font-size:.8125rem;color:var(--sub)}
 .basis b{color:#8a4b00}
 .basis.ok b{color:var(--green)}

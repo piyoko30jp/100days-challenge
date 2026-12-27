@@ -56,13 +56,14 @@
     : typeOf(patternOf(p), moras(p.kana).length));
   const badge = (t) => `<span class="badge t${t.includes('＋') ? 2 : TYPES.indexOf(t)}">${t}</span>`;
 
-  const describe = (kana, n) => {
-    const m = moras(kana);
-    if (n === 0) return `「${m[0]}」は低く、2拍目から高くなって、助詞が付いても下がりません。`;
-    if (n === 1) return `最初の「${m[0]}」だけ高く、すぐ下がります。`;
-    if (n === m.length) return `最後まで高く、あとに付く助詞で下がります。`;
-    return `2拍目から高くなり、${n}拍目の「${m[n - 1]}」のあとで下がります。`;
-  };
+  // NHK新辞典（2016年）にならった書き方：下がり目に＼、下がらない語は最後に￣
+  const kata = (k) => k.replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
+  const signOf = (p) => (phrasesOf(p) || [[p.kana, patternOf(p)]]).map(([k, a]) => {
+    const m = moras(k).map(kata);
+    if (a === 0) return `${m.join('')}<i>￣</i>`;
+    return `${m.slice(0, a).join('')}<i>＼</i>${m.slice(a).join('')}`;
+  }).join('　');
+  const sign = (p) => `<span class="sign">${signOf(p)}</span>`;
 
   // i番目（0から）の拍が高いか
   const isHigh = (n, i) => (n === 0 ? i > 0 : n === 1 ? i === 0 : i > 0 && i < n);
@@ -80,9 +81,6 @@
     return { highs, drops };
   }
   const accentOf = (p, opt = {}) => accentSVG(p.kana, patternOf(p), { ...opt, phrases: phrasesOf(p) });
-  const describeOf = (p) => (phrasesOf(p)
-    ? `${phrasesOf(p).map(([k, a]) => `「${k}」は「${moras(k).filter((_, i) => isHigh(a, i)).join('')}」`).join('、')}が高くなります。間を空けずに続けて読みます。`
-    : describe(p.kana, patternOf(p)));
 
   // かなの上に、上がり・下がりのカギ線を描く。末尾の（が）は平板と尾高を見分けるため
   function accentSVG(kana, n, { size = 28, particle = true, phrases = null } = {}) {
@@ -300,11 +298,8 @@
   /* ---------- 解説 ---------- */
   function basisLine(p) {
     if (verifiedOf(p)) return '<p class="basis ok"><b>辞書で確認済み</b></p>';
-    if (store.fix[p.kanji]) return '<p class="basis"><b>自分で修正（辞書は未確認）</b></p>';
-    if (p.reviewed) return '<p class="basis">担当者が確認したアクセントです（辞書は未確認）</p>';
-    return p.basis === '規則'
-      ? '<p class="basis">目安：複合語の一般的な規則から付けたアクセントです（辞書は未確認）</p>'
-      : '<p class="basis"><b>要確認</b>：推定で付けたアクセントです。使う前に辞書で確かめてください</p>';
+    if (store.fix[p.kanji]) return '<p class="basis">自分で修正・辞書は未確認</p>';
+    return `<p class="basis">${p.reviewed ? '' : p.basis === '推定' ? '<b>推定</b>・' : '目安・'}辞書は未確認</p>`;
   }
 
   function renderDetail() {
@@ -322,8 +317,7 @@
     const n = patternOf(p);
     box.innerHTML = `<div class="detail">
       <div class="d-head"><div><h2>${esc(p.kanji)}</h2><p class="meta">${esc(p.area)}｜${esc(p.category)}</p></div>${starBtn(p)}</div>
-      <div class="accrow">${accentOf(p, { size: 30 })}${badge(accType(p))}</div>
-      <p class="how">${describeOf(p)}</p>
+      <div class="accrow">${accentOf(p, { size: 30 })}<span class="typeline">${badge(accType(p))}${sign(p)}</span></div>
       ${basisLine(p)}
       <p class="note">${esc(p.note)}</p>
       <div class="btns">
@@ -331,10 +325,8 @@
         <button type="button" class="btn" data-act="tone">高低だけ聞く</button>
         <button type="button" class="btn ${has('learned', p) ? 'on' : ''}" data-act="learned" aria-pressed="${has('learned', p)}">${has('learned', p) ? '✓ 覚えた' : '覚えたにする'}</button>
       </div>
-      <p class="basis">声は、地名だけをアクセント図のとおりの高さで読みます（合成音声のため、鼻濁音には対応していません）。「高低だけ聞く」は、最後に助詞の「が」の高さも小さく鳴ります。</p>
       <p class="basis voice-msg" hidden></p>
-      <details data-fixbox><summary>辞書で確認した・アクセントを直す</summary><div class="fix">
-        <p>下がる位置を選ぶと、この練習帳の図とクイズに反映されます。</p>
+      <details data-fixbox><summary>アクセントを直す</summary><div class="fix">
         <div class="fix-opts">${moras(p.kana).concat('').map((_, i) => `<button type="button" data-fix="${i}" aria-pressed="${!phrasesOf(p) && i === n}">${accentSVG(p.kana, i, { size: 15 })}</button>`).join('')}</div>
         <label class="check"><input type="checkbox" data-verify ${verifiedOf(p) ? 'checked' : ''}> 辞書で確認済みにする</label>
         ${store.fix[p.kanji] ? '<button type="button" class="link" data-act="unfix">最初の内容に戻す</button>' : ''}
@@ -566,7 +558,7 @@
     $('#stage').innerHTML = `<p class="count">${deck.i + 1} / ${deck.items.length}枚目</p>
       <button type="button" class="flash ${deck.open ? 'open' : ''}" data-act="flip" aria-expanded="${deck.open}">
         <span class="big">${esc(p.kanji)}</span>
-        ${deck.open ? `${accentOf(p, { size: 34 })}${badge(accType(p))}<span class="n">${esc(p.note)}</span>` : '<span class="tap">押すと、読みとアクセントが出ます</span>'}
+        ${deck.open ? `${accentOf(p, { size: 34 })}<span class="typeline">${badge(accType(p))}${sign(p)}</span><span class="n">${esc(p.note)}</span>` : '<span class="tap">押すと、読みとアクセントが出ます</span>'}
       </button>
       <div class="card-btns">
         ${deck.open ? `<button type="button" class="btn" data-act="c-review">★ 要復習、次へ</button><button type="button" class="btn main" data-act="c-ok">覚えた、次へ</button>` : ''}
