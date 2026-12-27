@@ -377,10 +377,28 @@
   /* ---------- 一覧 ---------- */
   function renderList() {
     const items = pool(true);
-    $('#stage').innerHTML = `<p class="count">${items.length}語</p>` + (items.length
+    $('#stage').innerHTML = fixBox() + `<p class="count">${items.length}語</p>` + (items.length
       ? `<ul class="list">${items.map((p) => `<li><button type="button" class="row" data-k="${esc(p.kanji)}" ${p === current ? 'aria-current="true"' : ''}>
           <span class="kj">${esc(p.kanji)}${has('learned', p) ? '<span class="ok">✓ 覚えた</span>' : ''}</span>${accentSVG(p.kana, patternOf(p), { size: 15, particle: false })}${badge(accType(p))}</button>${starBtn(p)}</li>`).join('')}</ul>`
       : emptyBox());
+  }
+  // 自分で直した・確認済みにした地名を、data.js に反映できる形で取り出す
+  const fixed = () => PLACES.filter((p) => store.fix[p.kanji]);
+  const fixText = () => fixed().map((p) => `${p.kanji}（${p.kana}） ${patternOf(p)} ${accType(p)}${verifiedOf(p) ? ' 辞書確認済み' : ''}`).join('\n');
+  const fixBox = () => (fixed().length ? `<div class="fixbox"><span>自分で直した地名：<b>${fixed().length}語</b></span>
+    <button type="button" class="btn main" data-act="copyfix">直した内容をコピー</button>
+    <p class="basis" id="copyMsg" role="status" hidden></p></div>` : '');
+  async function copyFix() {
+    const msg = $('#copyMsg');
+    msg.hidden = false;
+    try {
+      await navigator.clipboard.writeText(fixText());
+      msg.textContent = 'コピーしました。貼り付けて使えます。';
+    } catch {
+      msg.innerHTML = '自動でコピーできませんでした。下の文字を選んでコピーしてください。<textarea readonly rows="6"></textarea>';
+      $('textarea', msg).value = fixText();
+      $('textarea', msg).select();
+    }
   }
   const emptyBox = () => `<div class="empty"><p>${filter.star ? '★の付いた地名がありません。クイズで間違えた地名と、☆を押した地名がここに集まります。' : '条件に合う地名がありません。'}</p><div class="btns" style="justify-content:center"><button type="button" class="btn" data-act="clear">条件をすべて外す</button></div></div>`;
 
@@ -557,6 +575,7 @@
     else if (d.act === 'again') { if (quizPool().length) startQuiz(quiz.kind); else quitQuiz(); }
     else if (d.act === 'quit') quitQuiz();
     else if (d.act === 'clear') clearFilter();
+    else if (d.act === 'copyfix') copyFix();
     else if (d.act === 'flip') {
       deck.open = !deck.open;
       renderCard();
