@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f6f7">
+  <title>広島地名アクセント練習帳｜読み方・アクセント・場所をまとめて練習</title>
+  <meta name="description" content="広島県内の地名の「読み方・アクセント・場所」を練習できる無料のWebアプリ。全23市町、広島市の区と地区、駅名・電停名、川や山を、アクセント図と地図つきで確認できます。">
+  <link rel="canonical" href="https://piyoko30jp.github.io/100days-challenge/day16-hiroshima-accent/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="広島地名アクセント練習帳">
+  <meta property="og:description" content="広島県内の地名の読み方・アクセント・場所を、一覧・クイズ・カードで練習できます。">
+  <meta property="og:url" content="https://piyoko30jp.github.io/100days-challenge/day16-hiroshima-accent/">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <header class="top">
+    <a class="home" href="../index.html" aria-label="100日チャレンジの作品一覧へ戻る">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5 7.500 12l7 7"/></svg>
+    </a>
+    <h1>広島地名アクセント練習帳</h1>
+    <div class="progress" aria-live="polite">
+      <span><b id="learnedCount">0</b> / <span id="totalCount">0</span> 語 覚えた</span>
+      <span class="bar"><i id="learnedBar"></i></span>
+    </div>
+    <nav class="tabs" aria-label="練習のしかた">
+      <button type="button" data-mode="list">一覧で調べる</button>
+      <button type="button" data-mode="quiz">クイズで試す</button>
+      <button type="button" data-mode="card">カードで確認</button>
+    </nav>
+  </header>
+
+  <main id="app">
+    <section class="left" aria-label="一覧と問題">
+      <div class="filters" id="filters">
+        <input type="search" id="q" placeholder="漢字・ひらがなで探す" aria-label="地名を探す" autocomplete="off">
+        <select id="fCat" aria-label="種類でしぼる"></select>
+        <select id="fArea" aria-label="エリアでしぼる"></select>
+        <button type="button" id="fStar" class="star-filter" aria-pressed="false"><span aria-hidden="true">★</span> 要復習だけ <b id="starCount">0</b></button>
+      </div>
+      <div id="stage"></div>
+    </section>
+
+    <aside class="right" id="side" aria-label="地図と解説">
+      <button type="button" class="back" id="backBtn"><span aria-hidden="true">←</span> 一覧に戻る</button>
+      <div class="map-box">
+        <svg id="map" viewBox="0 0 620 535" role="group" aria-label="広島県の簡易地図。エリアを選ぶと地名をしぼり込めます"></svg>
+        <p class="map-hint" id="mapHint"></p>
+      </div>
+      <div id="detail" aria-live="polite"></div>
+    </aside>
+  </main>
+
+  <footer>
+    <p>アクセント表記は目安のため、最新・公式な放送基準（NHK日本語発音アクセント新辞典等）と照らし合わせてご使用ください。</p>
+    <p>地図は位置の目安を示す簡略図です。学習の記録は、このブラウザの中だけに自動で保存されます。</p>
+  </footer>
+
+  <script src="data.js?v=1"></script>
+  <script src="app.js?v=1"></script>
+</body>
+</html>
