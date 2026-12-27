@@ -55,11 +55,14 @@
     return `2拍目から高くなり、${n}拍目の「${m[n - 1]}」のあとで下がります。`;
   };
 
+  // i番目（0から）の拍が高いか
+  const isHigh = (n, i) => (n === 0 ? i > 0 : n === 1 ? i === 0 : i > 0 && i < n);
+
   // かなの上に、上がり・下がりのカギ線を描く。末尾の（が）は平板と尾高を見分けるため
   function accentSVG(kana, n, { size = 28, particle = true } = {}) {
     const m = moras(kana);
     const len = m.length;
-    const high = (i) => (n === 0 ? i > 0 : n === 1 ? i === 0 : i > 0 && i < n);
+    const high = (i) => isHigh(n, i);
     const total = len + (particle ? 1 : 0);
     const w = m.map((x) => size * (x.length > 1 ? 1.75 : 1.2));
     if (particle) w.push(size * 1.5);
@@ -95,7 +98,64 @@
       + `<path class="tail" stroke-width="${sw * 0.6}" d="${tail}"/><path class="hi" stroke-width="${sw}" d="${hi}"/>${drop}${txt}</svg>`;
   }
 
-  /* ---------- 参考音声 ---------- */
+  /* ---------- 高低の音（アクセント図のとおりに鳴らす） ---------- */
+  // ブラウザの読み上げはアクセントを指定できないので、高低だけはここで音を作る
+  const LOW_HZ = 175;
+  const HIGH_HZ = 247;
+  const BEAT = 0.24;
+  let audio = null;
+  let tone = null;
+  function stopSound() {
+    synth?.cancel();
+    if (!tone) return;
+    tone.timers.forEach(clearTimeout);
+    try { tone.osc.stop(); } catch { /* 鳴り終わっている */ }
+    $$('.acc .now').forEach((t) => t.classList.remove('now'));
+    tone = null;
+  }
+  function playTone(p, btn) {
+    const box = btn.closest('.detail');
+    const say = (msg) => { const el = $('.voice-msg', box); el.textContent = msg; el.hidden = !msg; };
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return say('このブラウザでは音を鳴らせません。');
+    stopSound();
+    say('');
+    audio ||= new AC();
+    if (audio.state === 'suspended') audio.resume();
+    const n = patternOf(p);
+    const len = moras(p.kana).length;
+    const osc = audio.createOscillator();
+    const filter1 = audio.createBiquadFilter();
+    const gain = audio.createGain();
+    osc.type = 'sawtooth';
+    filter1.type = 'lowpass';
+    filter1.frequency.value = 900;
+    osc.connect(filter1).connect(gain).connect(audio.destination);
+    const t0 = audio.currentTime + 0.08;
+    gain.gain.setValueAtTime(0, t0);
+    const texts = $$('.accrow .acc text', box);
+    const timers = [];
+    for (let i = 0; i <= len; i++) { // 最後の1つは助詞「が」
+      const t = t0 + i * BEAT;
+      const hz = isHigh(n, i) ? HIGH_HZ : LOW_HZ;
+      if (i === 0) osc.frequency.setValueAtTime(hz, t);
+      else osc.frequency.setTargetAtTime(hz, t, 0.012);
+      const vol = i === len ? 0.13 : 0.24;
+      gain.gain.setTargetAtTime(vol, t, 0.012);
+      gain.gain.setTargetAtTime(vol * 0.15, t + BEAT - 0.05, 0.012);
+      timers.push(setTimeout(() => {
+        texts.forEach((x, j) => x.classList.toggle('now', j === i));
+      }, (t - audio.currentTime) * 1000));
+    }
+    const end = t0 + (len + 1) * BEAT;
+    gain.gain.setTargetAtTime(0, end - 0.03, 0.02);
+    osc.start(t0);
+    osc.stop(end + 0.15);
+    timers.push(setTimeout(() => texts.forEach((x) => x.classList.remove('now')), (end - audio.currentTime) * 1000));
+    tone = { osc, timers };
+  }
+
+  /* ---------- 読み方の声（端末の合成音声） ---------- */
   const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
   synth?.getVoices();
   function speak(p, btn) {
@@ -105,7 +165,7 @@
     const ja = voices.find((v) => /^ja/i.test(v.lang));
     if (voices.length && !ja) return say('この端末に日本語の音声が入っていないため、読み上げできません。');
     say('');
-    synth.cancel();
+    stopSound();
     const u = new SpeechSynthesisUtterance(p.kana);
     u.lang = 'ja-JP';
     if (ja) u.voice = ja;
@@ -222,12 +282,16 @@
       ${basisLine(p)}
       <p class="note">${esc(p.note)}</p>
       <div class="btns">
-        <button type="button" class="btn" data-act="speak">参考音声を聞く</button>
+        <button type="button" class="btn main" data-act="tone">高低を音で聞く</button>
         <button type="button" class="btn ${has('learned', p) ? 'on' : ''}" data-act="learned" aria-pressed="${has('learned', p)}">${has('learned', p) ? '✓ 覚えた' : '覚えたにする'}</button>
       </div>
-      <p class="basis">参考音声は端末の合成音声です。上のアクセント図とは違う読み方になることがあります。</p>
+      <p class="basis">アクセント図のとおりの高さで「ンンン」と鳴ります。最後の小さい音は助詞の「が」です。</p>
       <p class="basis voice-msg" hidden></p>
-      <details><summary>辞書で確認した・アクセントを直す</summary><div class="fix">
+      <details><summary>読み方だけを声で聞く（参考音声）</summary>
+        <p class="basis"><b>アクセントは図と合いません。</b>端末の合成音声が自動で決めた高低で読むため、アクセントの手本にはしないでください。</p>
+        <div class="btns"><button type="button" class="btn" data-act="speak">参考音声を聞く</button></div>
+      </details>
+      <details data-fixbox><summary>辞書で確認した・アクセントを直す</summary><div class="fix">
         <p>下がる位置を選ぶと、この練習帳の図とクイズに反映されます。</p>
         <div class="fix-opts">${moras(p.kana).concat('').map((_, i) => `<button type="button" data-fix="${i}" aria-pressed="${i === n}">${accentSVG(p.kana, i, { size: 15 })}</button>`).join('')}</div>
         <label class="check"><input type="checkbox" data-verify ${verifiedOf(p) ? 'checked' : ''}> 辞書で確認済みにする</label>
@@ -240,6 +304,7 @@
   const byKanji = (k) => PLACES.find((p) => p.kanji === k);
 
   function show(p) {
+    stopSound();
     current = p;
     renderMap();
     renderDetail();
@@ -249,6 +314,7 @@
     const b = e.target.closest('button');
     if (!b || !current) return;
     const p = current;
+    if (b.dataset.act === 'tone') return playTone(p, b);
     if (b.dataset.act === 'speak') return speak(p, b);
     if (b.dataset.act === 'learned') {
       put('learned', p, !has('learned', p));
@@ -284,7 +350,7 @@
 
   function refreshKeep(open = false) {
     renderDetail();
-    if (open) $('#detail details').open = true;
+    if (open) $('#detail [data-fixbox]').open = true;
     if (mode === 'list') {
       const l = $('.list');
       const y = l ? l.scrollTop : 0;
@@ -352,7 +418,7 @@
 
   function nextQuestion() {
     clearInterval(timerId);
-    synth?.cancel();
+    stopSound();
     current = null;
     quiz.answered = false;
     const p = quiz.qs[quiz.i];
@@ -425,6 +491,7 @@
 
   function quitQuiz() {
     clearInterval(timerId);
+    stopSound();
     quiz = null;
     current = null;
     render();
@@ -523,7 +590,7 @@
   $$('.tabs button').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.mode === mode && !quiz) return;
     clearInterval(timerId);
-    synth?.cancel();
+    stopSound();
     mode = b.dataset.mode;
     quiz = null;
     deck = null;
