@@ -107,6 +107,8 @@
   let tone = null;
   function stopSound() {
     synth?.cancel();
+    voice?.pause();
+    voice = null;
     if (!tone) return;
     tone.timers.forEach(clearTimeout);
     try { tone.osc.stop(); } catch { /* 鳴り終わっている */ }
@@ -155,16 +157,32 @@
     tone = { osc, timers };
   }
 
-  /* ---------- 読み方の声（端末の合成音声） ---------- */
+  /* ---------- 声（アクセント図のとおりに作った音声ファイル） ---------- */
+  let voice = null;
+  function playVoice(p, btn) {
+    const id = typeof VOICE_FILES === 'object' && VOICE_FILES[p.kana];
+    if (!id) return speak(p, btn, 'この地名の音声はまだありません。端末の読み上げで代用しているため、アクセントは図と合いません。');
+    const el = $('.voice-msg', btn.closest('.detail'));
+    stopSound();
+    el.hidden = true;
+    voice = new Audio(`voice/${id}-${patternOf(p)}.mp3`);
+    voice.play().catch((e) => {
+      if (e.name === 'AbortError') return;
+      el.textContent = '音声を再生できませんでした。通信の状態を確かめて、もう一度押してください。';
+      el.hidden = false;
+    });
+  }
+
+  /* ---------- 音声ファイルがない地名の代用（端末の合成音声） ---------- */
   const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
   synth?.getVoices();
-  function speak(p, btn) {
+  function speak(p, btn, notice = '') {
     const say = (msg) => { const el = $('.voice-msg', btn.closest('.detail')); if (el) { el.textContent = msg; el.hidden = !msg; } };
     if (!synth) return say('このブラウザは読み上げに対応していません。');
     const voices = synth.getVoices();
     const ja = voices.find((v) => /^ja/i.test(v.lang));
     if (voices.length && !ja) return say('この端末に日本語の音声が入っていないため、読み上げできません。');
-    say('');
+    say(notice);
     stopSound();
     const u = new SpeechSynthesisUtterance(p.kana);
     u.lang = 'ja-JP';
@@ -282,15 +300,12 @@
       ${basisLine(p)}
       <p class="note">${esc(p.note)}</p>
       <div class="btns">
-        <button type="button" class="btn main" data-act="tone">高低を音で聞く</button>
+        <button type="button" class="btn main" data-act="voice">声で聞く</button>
+        <button type="button" class="btn" data-act="tone">高低だけ聞く</button>
         <button type="button" class="btn ${has('learned', p) ? 'on' : ''}" data-act="learned" aria-pressed="${has('learned', p)}">${has('learned', p) ? '✓ 覚えた' : '覚えたにする'}</button>
       </div>
-      <p class="basis">アクセント図のとおりの高さで「ンンン」と鳴ります。最後の小さい音は助詞の「が」です。</p>
+      <p class="basis">どちらもアクセント図のとおりの高さで、助詞の「が」まで続けて鳴ります。声は合成音声で、鼻濁音には対応していません。</p>
       <p class="basis voice-msg" hidden></p>
-      <details><summary>読み方だけを声で聞く（参考音声）</summary>
-        <p class="basis"><b>アクセントは図と合いません。</b>端末の合成音声が自動で決めた高低で読むため、アクセントの手本にはしないでください。</p>
-        <div class="btns"><button type="button" class="btn" data-act="speak">参考音声を聞く</button></div>
-      </details>
       <details data-fixbox><summary>辞書で確認した・アクセントを直す</summary><div class="fix">
         <p>下がる位置を選ぶと、この練習帳の図とクイズに反映されます。</p>
         <div class="fix-opts">${moras(p.kana).concat('').map((_, i) => `<button type="button" data-fix="${i}" aria-pressed="${i === n}">${accentSVG(p.kana, i, { size: 15 })}</button>`).join('')}</div>
@@ -315,7 +330,7 @@
     if (!b || !current) return;
     const p = current;
     if (b.dataset.act === 'tone') return playTone(p, b);
-    if (b.dataset.act === 'speak') return speak(p, b);
+    if (b.dataset.act === 'voice') return playVoice(p, b);
     if (b.dataset.act === 'learned') {
       put('learned', p, !has('learned', p));
       save();
