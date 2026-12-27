@@ -23,7 +23,7 @@ def feat(s,p,g,rd,pr,acc,n,flag):
     return dict(string=s,pos=p,pos_group1=g,pos_group2='一般',pos_group3='*',ctype='*',cform='*',orig=s,read=rd,pron=pr,acc=acc,mora_size=n,chain_rule='*',chain_flag=flag)
 def synth(k,a):
     n=len(moras(k)); p=pron(k)
-    fs=[feat(k,'名詞','固有名詞',p,p,a,n,-1),feat('が','助詞','格助詞','ガ','ガ',0,1,1)]
+    fs=[feat(k,'名詞','固有名詞',p,p,a,n,-1)]   # 地名だけ（助詞は付けない）
     fs=j.set_unvoiced_vowel(fs) or fs
     lb=j.make_label(fs)
     h.synthesize_from_strings(lb); x=h.get_generated_speech().copy(); h.refresh()
@@ -55,7 +55,7 @@ def bounds(lb):
     return [b0]+ends
 def target(a,n,B,N):
     """5ms刻みの目標の高さ（Hz）：図の高低＋全体のゆるやかな下降"""
-    T=np.arange(0,N,SR//200); z=np.clip(np.searchsorted(B,T,'right')-1,0,n)
+    T=np.arange(0,N,SR//200); z=np.clip(np.searchsorted(B,T,'right')-1,0,n-1)
     hi=(z>0) if a==0 else (z==0) if a==1 else ((z>0)&(z<a))
     v=np.where(hi,HI,LO).astype(float); k=np.exp(-.5*(np.arange(-20,21)/5.)**2); k/=k.sum()
     v=np.convolve(np.pad(v,20,'edge'),k,'valid'); v=np.roll(v,3); v[:3]=v[3]
@@ -91,11 +91,11 @@ for i,k in enumerate(kanas):
         x,lb=synth(k,a); B=bounds(lb)
         F0=f0(x); x=psola(x,F0,target(a,n,B,len(x))); B=[int(q*SLOW) for q in B]
         F=12*np.log2(f0(x)/BASE); P=[]
-        for z in range(n+1):
+        for z in range(n):
             q0,q1=B[z],B[z+1]; w=F[int((q0+.45*(q1-q0))/240):int((q0+.95*(q1-q0))/240)]
             P.append(float(np.median(w[~np.isnan(w)])) if (~np.isnan(w)).sum()>2 else None)
-        P=[None if q is None else q+2.0*(z+.7)/(n+1) for z,q in enumerate(P)]   # ゆるやかな下降の分を戻す
-        want=[(z>0) if a==0 else (z==0) if a==1 else (0<z<a) for z in range(n+1)]
+        P=[None if q is None else q+2.0*(z+.7)/n for z,q in enumerate(P)]   # ゆるやかな下降の分を戻す
+        want=[(z>0) if a==0 else (z==0) if a==1 else (0<z<a) for z in range(n)]
         good=all(q is None or (q>3)==w for q,w in zip(P,want))
         rep.append((k,a,n,0,0,good,P))
         x=x[max(0,B[0]-int(.05*SR)):B[-1]+int(.05*SR)]; e=int(.01*SR); x[:e]*=np.linspace(0,1,e); x[-e:]*=np.linspace(1,0,e)

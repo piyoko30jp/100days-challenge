@@ -165,7 +165,7 @@
     const el = $('.voice-msg', btn.closest('.detail'));
     stopSound();
     el.hidden = true;
-    voice = new Audio(`voice/${id}-${patternOf(p)}.mp3`);
+    voice = new Audio(`voice/${id}-${patternOf(p)}.mp3?v=2`);
     voice.play().catch((e) => {
       if (e.name === 'AbortError') return;
       el.textContent = '音声を再生できませんでした。通信の状態を確かめて、もう一度押してください。';
@@ -304,7 +304,7 @@
         <button type="button" class="btn" data-act="tone">高低だけ聞く</button>
         <button type="button" class="btn ${has('learned', p) ? 'on' : ''}" data-act="learned" aria-pressed="${has('learned', p)}">${has('learned', p) ? '✓ 覚えた' : '覚えたにする'}</button>
       </div>
-      <p class="basis">どちらもアクセント図のとおりの高さで、助詞の「が」まで続けて鳴ります。声は合成音声で、鼻濁音には対応していません。</p>
+      <p class="basis">声は、地名だけをアクセント図のとおりの高さで読みます（合成音声のため、鼻濁音には対応していません）。「高低だけ聞く」は、最後に助詞の「が」の高さも小さく鳴ります。</p>
       <p class="basis voice-msg" hidden></p>
       <details data-fixbox><summary>辞書で確認した・アクセントを直す</summary><div class="fix">
         <p>下がる位置を選ぶと、この練習帳の図とクイズに反映されます。</p>
