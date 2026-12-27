@@ -25,6 +25,11 @@
     if (Array.isArray(s.learned)) store.learned = s.learned;
     if (s.fix && typeof s.fix === 'object') store.fix = s.fix;
   } catch { /* 読めないときは最初から */ }
+  // data.js に反映済みの修正は、手元の修正一覧から外す
+  PLACES.forEach((p) => {
+    const f = store.fix[p.kanji];
+    if (f && f.p === p.accentPattern && !!f.v === p.verified) delete store.fix[p.kanji];
+  });
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* 保存できない環境でも練習は続けられる */ }
     renderProgress();
@@ -275,6 +280,7 @@
   function basisLine(p) {
     if (verifiedOf(p)) return '<p class="basis ok"><b>辞書で確認済み</b></p>';
     if (store.fix[p.kanji]) return '<p class="basis"><b>自分で修正（辞書は未確認）</b></p>';
+    if (p.reviewed) return '<p class="basis">担当者が確認したアクセントです（辞書は未確認）</p>';
     return p.basis === '規則'
       ? '<p class="basis">目安：複合語の一般的な規則から付けたアクセントです（辞書は未確認）</p>'
       : '<p class="basis"><b>要確認</b>：推定で付けたアクセントです。使う前に辞書で確かめてください</p>';
@@ -498,7 +504,7 @@
       else if (j === i) b.classList.add('wrong-a');
     });
     const last = quiz.i === quiz.qs.length - 1;
-    const soft = quiz.kind === 'type' && !verifiedOf(p) && p.basis === '推定' ? '（正解は推定です。辞書で確認を）' : '';
+    const soft = quiz.kind === 'type' && !verifiedOf(p) && !p.reviewed && p.basis === '推定' ? '（正解は推定です。辞書で確認を）' : '';
     $('#judge').innerHTML = `<div class="judge ${ok ? 'ok' : 'ng'}"><div><strong>${ok ? '正解' : i < 0 ? '時間切れ' : '不正解'}：${p.kana}・${accType(p)}</strong><span>${ok ? soft : `★要復習に入れました${soft}`}</span></div>
       <button type="button" class="btn main" data-act="next">${last ? '結果を見る' : '次の問題'}</button></div>`;
     document.body.dataset.wait = '0';
