@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f3f6f8">
   <meta name="description" content="質問に答えるだけで、仕事で使えるAIへの依頼文（プロンプト）ができあがるツール。">
   <title>ビジネス・プロンプト設計スタジオ</title>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body data-view="pick">
   <header class="top">
@@ -70,10 +70,14 @@
       <section class="result" aria-labelledby="resultTitle">
         <div class="card sheet">
           <h2 id="resultTitle" tabindex="-1">できたプロンプト</h2>
-          <p class="lead">コピーして、いつも使っているチャットAIの入力欄に貼り付けてください。</p>
-          <button class="btn primary big" id="copy" type="button">
+          <button class="btn primary big" id="copilot" type="button">
+            コピーしてCopilotを開く
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M10 6H6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4"/></svg>
+          </button>
+          <p class="how">開いた画面の入力欄に<b>貼り付けて送信</b>します（パソコンは Ctrl＋V）。サインインを求められたら、<b>会社のアカウント</b>を選んでください。</p>
+          <button class="btn" id="copy" type="button">
             <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.500" y="8.500" width="11" height="11" rx="2"/><path d="M15.500 8.500v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>
-            コピーする
+            コピーだけする（ほかのチャットAIで使う）
           </button>
           <div class="meter">
             <div class="meter-top"><span>完成度</span><div class="bar"><i id="bar"></i></div><strong id="score">0%</strong></div>
@@ -112,7 +116,7 @@
 
   <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button type="button" id="toastBtn"></button></div>
 
-  <script src="data.js?v=2"></script>
-  <script src="script.js?v=2"></script>
+  <script src="data.js?v=3"></script>
+  <script src="script.js?v=3"></script>
 </body>
 </html>

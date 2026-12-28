@@ -215,7 +215,7 @@
       : `もう使えます。「${first.q}」にも答えると、さらに良くなります。`;
     if ($("advice").textContent !== advice) $("advice").textContent = advice;
     $("stats").textContent = `${[...text].length.toLocaleString()}文字・約${tokens(text).toLocaleString()}トークン`;
-    ["copy", "save", "download"].forEach((id) => { $(id).disabled = !text; });
+    ["copilot", "copy", "save", "download"].forEach((id) => { $(id).disabled = !text; });
 
     drafts[state.scene] = state;
     store(DRAFT_KEY, drafts);
@@ -323,7 +323,8 @@
         el("label", {}, "名前（書きかえられます）", name),
         el("p", { textContent: date }),
         el("div", { className: "row" },
-          button({ className: "btn primary", textContent: "コピー", onclick: async () => toast(await toClipboard(x.text) ? "コピーしました。チャットAIに貼り付けてください" : COPY_NG) }),
+          button({ className: "btn primary", textContent: "コピーしてCopilotを開く", onclick: () => copyAndOpen(x.text) }),
+          button({ className: "btn", textContent: "コピー", onclick: async () => toast(await toClipboard(x.text) ? "コピーしました。チャットAIに貼り付けてください" : COPY_NG) }),
           button({ className: "btn", textContent: "開いて直す", onclick: () => openSaved(x) }),
           button({ className: "btn quiet", textContent: "削除", onclick: () => {
             const before = box;
@@ -355,8 +356,23 @@
       return ok;
     }
   }
+  /* 文章はURLに載せず、クリップボードで渡す（業務の内容を履歴やログに残さないため） */
+  const COPILOT_URL = "https://copilot.cloud.microsoft/";
+  function openCopilot() {
+    const w = window.open(COPILOT_URL, "_blank");
+    if (w) w.opener = null;
+    return !!w;
+  }
+  /* 先に別タブを開くとコピーに失敗するので、コピーが済んでから開く */
+  async function copyAndOpen(text, save) {
+    if (!await toClipboard(text)) { toast(COPY_NG); return; }
+    const kept = !save || save();
+    if (!openCopilot()) toast("コピーしました。Copilotを自動で開けませんでした", "Copilotを開く", openCopilot);
+    else toast("コピーしました。Copilotの入力欄に貼り付けてください" + (kept ? "" : "（このブラウザには保存できませんでした）"), "もう一度開く", openCopilot);
+  }
   const openBox = () => { renderBox(); $("dlg").showModal(); $("dlgClose").focus(); };
 
+  $("copilot").addEventListener("click", () => copyAndOpen(finalText(), keep));
   $("copy").addEventListener("click", async () => {
     if (!await toClipboard(finalText())) { toast(COPY_NG); return; }
     if (keep()) toast("コピーしました。チャットAIに貼り付けてください。「作ったプロンプト」にも残しました", "見る", openBox);

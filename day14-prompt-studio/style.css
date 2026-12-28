@@ -101,6 +101,8 @@ details .field:first-of-type { margin-top: 6px; }
 .result { position: sticky; top: calc(var(--top) + 16px); min-width: 0; }
 .sheet { display: flex; flex-direction: column; gap: 12px; height: calc(100vh - var(--top) - 124px); min-height: 520px; }
 .sheet > * { flex: none; }
+.how { font-size: 14px; color: var(--slate); word-break: auto-phrase; }
+.how b { color: var(--ink); }
 .meter-top { display: flex; align-items: center; gap: 12px; font-size: 14px; }
 .meter-top strong { font-variant-numeric: tabular-nums; }
 .bar { flex: 1; height: 10px; border-radius: 5px; background: #dfe6ed; overflow: hidden; }
