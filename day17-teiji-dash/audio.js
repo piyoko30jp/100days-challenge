@@ -66,6 +66,7 @@ const Sound = (() => {
     charge(p) { tone(420 + p * 420, 0, 0.06, { type: 'triangle', vol: 0.1 }); },
     safe() { tone(880, 0, 0.08, { vol: 0.14 }); tone(1175, 0.07, 0.12, { vol: 0.14 }); },
     phone() { [0, 0.42].forEach((b) => { for (let i = 0; i < 7; i++) tone(i % 2 ? 1400 : 1120, b + i * 0.042, 0.045, { type: 'triangle', vol: 0.2 }); }); },
+    gaan() { [330, 311, 294].forEach((f, i) => tone(f, i * 0.16, i === 2 ? 0.6 : 0.18, { type: 'triangle', vol: 0.34, to: i === 2 ? 220 : 0 })); noise(0, 0.12, { freq: 260, vol: 0.4 }); },
     ask() { tone(440, 0, 0.16, { type: 'triangle', vol: 0.28 }); tone(587, 0.18, 0.28, { type: 'triangle', vol: 0.28, to: 660 }); },
     happy() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.1, 0.4, { vol: 0.22 })); },
     chat() { for (let i = 0; i < 8; i++) tone(260 + ((i * 97) % 140), i * 0.13, 0.09, { type: 'triangle', vol: 0.18 }); },

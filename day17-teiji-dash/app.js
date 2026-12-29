@@ -199,11 +199,15 @@ const MISSIONS = {
    goal：この時刻までに打刻すると「定時退社」あつかい
    ========================================================= */
 const STAGES = [
-  { day: '月曜', title: '部長だけの日', len: 1950, n: [2, 3], goal: 15, boss: { away: [2.8, 4.3], warn: 1.05, look: [1.2, 1.6] } },
-  { day: '水曜', title: '話が長い先輩も', len: 2350, n: [2, 4], goal: 21, boss: { away: [2.6, 4.1], warn: .95, look: [1.3, 1.7] }, senior: { away: [4, 6.5], warn: 1.05, look: [1.1, 1.4] } },
-  { day: '金曜', title: '華金・電話も鳴る', len: 2750, n: [3, 4], goal: 25, boss: { away: [2, 3.3], warn: .8, look: [1.2, 1.7] }, senior: { away: [3.6, 5.6], warn: .95, look: [1.1, 1.4] }, phone: [8, 12] }
+  { day: '月曜', title: '部長だけの日', len: 1950, n: [2, 3], goal: 15, par: 32, boss: { away: [2.8, 4.3], warn: [.95, 1.15], look: [1.2, 1.6] } },
+  { day: '水曜', title: '話が長い先輩も', len: 2350, n: [2, 4], goal: 21, par: 30, boss: { away: [2.6, 4.1], warn: [.75, 1.15], look: [1.2, 1.7], again: .25 }, senior: { away: [4, 6.5], warn: [.9, 1.15], look: [1.1, 1.4] } },
+  { day: '金曜', title: '電話も鳴る', len: 2750, n: [3, 4], goal: 25, par: 45, boss: { away: [2, 3.3], warn: [.62, 1.05], look: [1.1, 1.7], again: .35 }, senior: { away: [3.6, 5.6], warn: [.8, 1.1], look: [1.1, 1.4] }, phone: [8, 12] }
 ];
-const START_MIN = 17 * 60 + 30, MIN_PER_SEC = 1 / 3, GOOD_PT = 30;
+const START_MIN = 17 * 60 + 30, MIN_PER_SEC = 1 / 3, GOOD_PT = 20;
+// 罰：見つかるたびに残業書類が1枚。3枚で残業確定（徳が GOOD_PT 以上なら部長が見送ってくれる）
+const MAX_DOC = 3, DOC_PT = 10, DOC_MIN = 4, DOC_SLOW = .13;
+// ごほうび：振り向く直前まで動いて止まると得点
+const THRILL = .42, THRILL_PT = 5, EARLY_PT = 3;
 const SPEED = 112, NEAR = 74, GRACE = .24;
 const hhmm = (m) => `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
 
@@ -211,9 +215,10 @@ const hhmm = (m) => `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart
    6. 保存（日記コレクション・進みぐあい）
    ========================================================= */
 const SAVE_KEY = 'teijiDash.v1';
-const save = { diaries: {}, cleared: 0, told: false };
+const save = { diaries: {}, best: {}, cleared: 0, told2: false };
 try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { /* 壊れていたら最初から */ }
 if (!save.diaries || typeof save.diaries !== 'object') save.diaries = {};
+if (!save.best || typeof save.best !== 'object') save.best = {};
 const store = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* 保存できなくても遊べる */ } };
 
 /* =========================================================
@@ -237,7 +242,7 @@ function rollMissions(st) {
   for (;;) {
     const n = st.n[0] + Math.floor(Math.random() * (st.n[1] - st.n[0] + 1));
     const ids = shuffle(Object.keys(MISSIONS)).slice(0, n);
-    if (ids.reduce((s, k) => s + MISSIONS[k].pt, 0) >= GOOD_PT + 10) return ids;
+    if (ids.reduce((s, k) => s + MISSIONS[k].pt, 0) > GOOD_PT + 19) return ids;
   }
 }
 
@@ -254,7 +259,7 @@ function startStage(i) {
   });
   g = {
     i, st, items, x: 70, cam: 0, t: 0, extra: 0, walk: 0, moving: false, stopT: 9, pts: 0, helped: [], carry: null,
-    mode: 'play', near: null, talked: 0, close: 0, caught: null, freeze: 0, busyT: 0, stepT: 0, started: false,
+    mode: 'play', near: null, talked: 0, close: 0, combo: 0, docs: 0, backAt: -9, caught: null, freeze: 0, busyT: 0, stepT: 0, started: false,
     boss: { kind: 'boss', s: 'away', t: 3.4, x: 0, cfg: st.boss },
     senior: st.senior ? { kind: 'senior', s: 'away', t: 5.5, x: 0, cfg: st.senior } : null,
     phoneT: st.phone ? rnd(5, 8) : Infinity, props: []
@@ -338,7 +343,7 @@ function buildScene() {
     <g id="bossG">${shadow(46)}<g class="body">${mascot({ ...BOSS, dir: 'back' })}</g><g class="mark"></g></g>
     ${g.senior ? `<g id="seniorG">${shadow(36)}<g class="body">${mascot({ ...SENIOR, dir: 'back' })}</g><g class="mark"></g></g>` : ''}
     <g id="world2">${g.props.map((p, k) => p.layer === 'back' ? `<g id="p${k}" transform="translate(${f1(p.x)} ${p.y})">${p.art}</g>` : '').join('')}</g>
-    <g id="heroG"><g class="shadowg">${shadow(32)}</g><g class="body">${mascot(HERO)}<g id="paper" display="none">${box(6, -44, 30, 22, '#FFF', 3)}${line('M12 -37h18M12 -30h12', 'ln nf', 'style="stroke-width:2;opacity:.6"')}</g><g id="load" display="none">${box(4, -50, 46, 38, '#E3C39C', 5)}${line('M27 -49v12', 'ln nf thin')}</g></g></g>
+    <g id="heroG"><g class="shadowg">${shadow(32)}</g><g class="body">${mascot(HERO)}<g id="paper" display="none">${box(6, -44, 30, 22, '#FFF', 3)}${line('M12 -37h18M12 -30h12', 'ln nf', 'style="stroke-width:2;opacity:.6"')}</g><g id="docs"></g><g id="load" display="none">${box(4, -50, 46, 38, '#E3C39C', 5)}${line('M27 -49v12', 'ln nf thin')}</g></g></g>
     <g id="world3">${g.props.map((p, k) => p.layer === 'front' ? `<g id="p${k}" transform="translate(${f1(p.x)} ${p.y})">${p.art}</g>` : '').join('')}<g id="fxs"></g></g>
     <rect id="dusk" x="-10" y="-600" width="4000" height="2000" fill="#EE8A4A" opacity="0" style="mix-blend-mode:multiply" pointer-events="none"/>`.replace(/(\.\d)00"/g, '$1"');
 
@@ -379,10 +384,13 @@ function bits(x, y, kind, n = 9) {
 const label = (s, size = 21, c = '') => T(0, 0, s, size, c ? `style="fill:${c}"` : '');
 const stampLabel = (s) => { const w = s.length * 20 + 26; return `<g transform="rotate(-7)">${box(-w / 2, -21, w, 34, '#FFFBF2', 9, 'ln', 'style="stroke:#C9625A"')}<text y="4" font-size="19" text-anchor="middle" style="fill:#C9625A;stroke:none">${s}</text></g>`; };
 
-function drawCard(fresh = -1) {
+const docStack = (n) => Array.from({ length: n }, (_, i) => box(-24 + (i % 2 ? 4 : -2), -108 - i * 10, 46, 10, i % 2 ? '#F6EBD8' : '#FFF', 3)).join('');
+const score = () => g.pts + g.close * THRILL_PT;
+function drawCard(fresh = -1, hit = false) {
   const good = g.pts >= GOOD_PT;
   $('stampCard').innerHTML = g.items.map((_, k) => `<svg viewBox="-16 -14 32 28" class="${k < g.helped.length ? 'got' : ''}${k === fresh ? ' new' : ''}" aria-hidden="true"><path class="h" d="M0 11C-17 0 -13 -13 -5.5 -12Q-1 -11 0 -6Q1 -11 5.5 -12C13 -13 17 0 0 11Z"/></svg>`).join('') +
-    `<b>${g.pts}pt</b><span class="mood${good ? ' good' : ''}">部長<br>${good ? '♪' : '…'}</span>`;
+    `<b>${score()}点</b><span class="mood${hit ? ' hit' : ''}">残業書類<i class="sheets">${Array.from({ length: MAX_DOC }, (_, i) => `<i class="${i < g.docs ? 'on' : ''}"></i>`).join('')}</i></span>` +
+    `<span class="mood${good ? ' good' : ''}">部長 ${good ? '♪' : '…'}</span>`;
 }
 
 /* ---------- お手伝い ---------- */
@@ -396,7 +404,7 @@ function award(it, x) {
   fx(x, 338, it.m.stamp ? stampLabel(it.m.say) : label(it.m.say, 22), true);
   fx(x, 300, label(`+${it.m.pt}pt!`, 27, '#D8642F'), true);
   drawCard(g.helped.length - 1);
-  if (was < GOOD_PT && g.pts >= GOOD_PT) setTimeout(() => { if (g && g.mode === 'play') hint('部長の好感度アップ♪', 2); }, 700);
+  if (was < GOOD_PT && g.pts >= GOOD_PT) setTimeout(() => { if (g && g.mode === 'play') hint('徳がたまった！ 部長が味方に♪', 2); }, 700);
 }
 function finishItem(it) {
   it.done = true;
@@ -425,10 +433,14 @@ function stepWatcher(w, dt) {
   if (w.t > 0) return;
   w.age = 0;
   if (w.s === 'away') {
-    w.s = 'warn'; w.t = w.cfg.warn;
+    w.s = 'warn'; w.t = rnd(...w.cfg.warn);
     w.kind === 'boss' ? Sound.warn() : Sound.warnSenior();
   } else if (w.s === 'warn') { w.s = 'look'; w.t = rnd(...w.cfg.look); w.checked = false; }
-  else { w.s = 'away'; w.t = rnd(...w.cfg.away); }
+  else {
+    w.s = 'away'; w.t = rnd(...w.cfg.away);
+    // 二度見：安心して歩きだしたところを、もう一度（合図は必ず出る）
+    if (w.cfg.again && !w.twice && Math.random() < w.cfg.again) { w.t = .55; w.twice = true; } else w.twice = false;
+  }
 }
 
 function hint(s, sec = 0) { $('hint').textContent = s; if (g) g.hintT = sec || Infinity; }
@@ -481,7 +493,7 @@ function tick(dt) {
     if (Math.floor(it.prog * 8) !== Math.floor(before * 8)) Sound.charge(it.prog);
   }
   if (g.moving) {
-    const v = SPEED * (g.carry ? .62 : 1);
+    const v = SPEED * (g.carry ? .62 : 1) * (1 - DOC_SLOW * g.docs);
     g.x += v * dt; g.walk += v * dt; g.stopT = 0;
     g.stepT -= dt;
     if (g.stepT <= 0) { Sound.step(); g.stepT = g.carry ? .4 : .27; }
@@ -493,7 +505,12 @@ function tick(dt) {
   if (eye && (g.moving || helping || g.busyT > .22)) { caught(eye); return; }
   if (eye && !eye.checked) {
     eye.checked = true;
-    if (g.stopT < .5) { g.close++; Sound.safe(); fx(g.x, 372, label('セーフ！', 21, '#41667F')); }
+    if (g.stopT < THRILL) {
+      g.close++; g.combo++;
+      Sound.safe(); bits(g.x, 440, 'mix', 6);
+      fx(g.x + 10, 385, label(`ギリギリ！ +${THRILL_PT}`, 23, '#41667F') + (g.combo > 1 ? `<g transform="translate(0 25)">${label(`${g.combo}連続`, 17)}</g>` : ''));
+      drawCard();
+    } else g.combo = 0;
   }
   if (helping && g.near && g.near.prog >= 1) finishItem(g.near);
 
@@ -508,14 +525,29 @@ function caught(w) {
     fx(g.x + 60, 325, label(pick(['そういえばさ〜', 'ちょっと聞いてよ〜', '昨日のドラマがね〜']), 21), true);
     return;
   }
-  g.mode = 'approach'; g.apT = 0; g.caught = g.pts >= GOOD_PT ? 'miokuri' : 'zangyo';
+  g.mode = 'approach'; g.apT = 0; g.docs++; g.combo = 0;
+  g.caught = g.docs < MAX_DOC ? 'strike' : g.pts >= GOOD_PT ? 'miokuri' : 'zangyo';
   $('hint').textContent = '';
   g.boss.s = 'look';
-  g.caught === 'miokuri' ? Sound.happy() : Sound.ask();
+  Sound.gaan();
+  $('play').classList.remove('hit'); void $('play').offsetWidth; $('play').classList.add('hit');
+  drawCard(-1, true);
+  if (g.caught === 'miokuri') setTimeout(() => Sound.happy(), 500);
+  fx(g.x + 40, 352, g.docs < MAX_DOC ? stampLabel('見つかった！') : stampLabel('書類3枚…！'), true);
 }
 function approach(dt) {
   g.apT += dt;
-  if (g.apT > 1.7) { g.mode = 'talk'; openTalk(); }
+  if (g.caught !== 'strike') { if (g.apT > 1.7) { g.mode = 'talk'; openTalk(); } return; }
+  if (g.apT < 1.5) return;
+  // 書類を1枚渡されて、つづきから
+  const lost = Math.min(DOC_PT, g.pts);
+  g.pts -= lost; g.extra += DOC_MIN; g.caught = null; g.mode = 'play'; g.apT = 0; g.backAt = g.t;
+  Object.assign(g.boss, { s: 'away', t: rnd(2.2, 3.2), age: 0, twice: false });
+  if (g.senior) Object.assign(g.senior, { s: 'away', t: rnd(4, 6), age: 0 });
+  scene.insertBefore(g.boss.el, g.el.w2);
+  fx(g.x + 78, 350, label('「これもお願い！」', 20) + `<g transform="translate(0 27)">${label(`${lost ? `徳 -${lost}　` : ''}+${DOC_MIN}分　足が重い…`, 18, '#B4463D')}</g>`, true);
+  $('docs').innerHTML = docStack(g.docs);
+  drawCard();
 }
 function reachExit() {
   if (g.carry) { const it = g.carry.it; g.carry = null; award(it, g.x); }
@@ -570,7 +602,7 @@ function render() {
   const looked = watchers().some((w) => w.s === 'look');
   let mood = 'normal';
   if (g.busyT > -.8 && g.helped.length && g.busyT < .3 || g.mode === 'exit' || g.caught === 'miokuri') mood = 'happy';
-  if (helping || g.freeze > 0 || looked && g.mode === 'play' || g.caught === 'zangyo') mood = 'worry';
+  if (helping || g.freeze > 0 || looked && g.mode === 'play' || g.caught === 'zangyo' || g.caught === 'strike') mood = 'worry';
   if (el.heroM.dataset.mood !== mood) el.heroM.dataset.mood = mood;
   el.heroM.classList.toggle('shake', helping || looked && g.mode === 'play');
 
@@ -609,6 +641,8 @@ function drawWatcher(w, tx, ty, sc, hx) {
       look = -9; mark = g.caught; mood = g.caught === 'miokuri' ? 'happy' : 'normal'; dir = 'front';
     } else { dir = 'back'; mark = ''; look = 0; flash = false; }
   }
+  // 書類を渡した部長は、歩いて持ち場へもどる
+  if (w.kind === 'boss' && g.mode === 'play' && g.t - g.backAt < .7) { const k = 1 - (g.t - g.backAt) / .7; x += (hx + 100 - tx) * k; y += 146 * k; }
   if (g.freeze > 0) {
     if (w.kind === 'senior') { const k = clamp((2.3 - g.freeze) / .4, 0, 1) * clamp(g.freeze / .35, 0, 1); x = tx + (hx + 95 - tx) * k; y = ty + 146 * k; mood = 'happy'; dir = 'front'; look = -8; mark = ''; }
     else { dir = 'back'; mark = ''; look = 0; flash = false; }
@@ -623,7 +657,7 @@ function drawWatcher(w, tx, ty, sc, hx) {
     w.mas.dataset.dir = dir; w.mas.dataset.mood = mood; w.mas.classList.toggle('flash', flash);
     w.face.setAttribute('transform', `translate(${look} 0)`);
     const say = (s, c = INK) => `<g class="bub">${blob(0, -124, 19, 17, '#FFFBF2')}<text y="-116" font-size="24" text-anchor="middle" style="fill:${c}">${s}</text></g>`;
-    w.mark.innerHTML = mark === 'warn' ? say('!', '#D8642F') : mark === 'look' ? T(0, -106, 'じー…', 18, 'class="outl"') : mark === 'miokuri' ? say('♪', '#41667F') : mark === 'zangyo' ? say('？') : '';
+    w.mark.innerHTML = mark === 'warn' ? say('!', '#D8642F') : mark === 'look' ? T(0, -106, 'じー…', 18, 'class="outl"') : mark === 'miokuri' ? say('♪', '#41667F') : mark === 'zangyo' || mark === 'strike' ? say('？') : '';
     // 重なったときは手前に来た人を前へ出す
     if (g.mode === 'approach' && w.kind === 'boss') scene.insertBefore(w.el, g.el.hero);
   }
@@ -650,7 +684,7 @@ function loop(now) {
 const TALK = {
   zangyo: [
     ['ちょっといい？ この資料、一緒に見てくれると助かるなあ。', '終わったら、あったかいお茶にしよう。'],
-    ['お、ちょうどよかった。あと少しだけ力を貸してくれる？', '「いつも頼りにしてるよ」と、チョコをひとつくれた。'],
+    ['書類、3枚もたまっちゃったね。少しだけ力を貸してくれる？', '「いつも頼りにしてるよ」と、チョコをひとつくれた。'],
     ['ちょっといい？ 明日の準備、先に済ませちゃおうか。', '二人でやったら、思ったより早く終わりそう。']
   ],
   miokuri: ['おっ、さっき手伝ってくれてたよな。ありがとう！ よし、早く帰って休めよ', '部長が笑顔で見送ってくれた！']
@@ -713,15 +747,15 @@ function punch() {
    9. 日記
    ========================================================= */
 const ENDINGS = {
-  legend: { name: '伝説の定時退社', c: '#FBE3A2', how: 'お手伝いを全部こなして、定時までに打刻' },
-  miokuri: { name: 'ほっこり見送り', c: '#F7CFC6', how: `${GOOD_PT}pt以上ためて、部長に見つかる` },
+  legend: { name: '伝説の定時退社', c: '#FBE3A2', how: 'お手伝いを全部こなし、一度も見つからず定時に打刻' },
+  miokuri: { name: 'ほっこり見送り', c: '#F7CFC6', how: `書類が3枚たまっても、徳が${GOOD_PT}pt以上ある` },
   ninja: { name: '忍者マスター', c: '#CBDCC3', how: 'お手伝いを残して、だれにも見つからず定時に打刻' },
-  giri: { name: 'ギリギリ生還', c: '#C9E0E8', how: '先輩につかまるか、定時を過ぎてから打刻' },
-  zangyo: { name: '愛ある残業', c: '#E5D3EA', how: `${GOOD_PT}pt未満で、部長に見つかる` }
+  giri: { name: 'ギリギリ生還', c: '#C9E0E8', how: '見つかったり、定時を過ぎたりしても打刻' },
+  zangyo: { name: '愛ある残業', c: '#E5D3EA', how: `徳が${GOOD_PT}pt未満で、書類が3枚たまる` }
 };
 function judge() {
   if (g.caught) return g.caught;
-  if (Math.floor(g.outMin) > START_MIN + g.st.goal || g.talked) return 'giri';
+  if (Math.floor(g.outMin) > START_MIN + g.st.goal || g.talked || g.docs) return 'giri';
   return g.helped.length === g.items.length ? 'legend' : 'ninja';
 }
 function writeDiary(end) {
@@ -735,8 +769,9 @@ function writeDiary(end) {
   const link = ['', 'それから、', 'さらに、', 'おまけに、'];
   done.forEach((it, i) => L.push(link[i] + pick(it.m.diary)));
   if (!done.length) L.push('今日はお手伝いの出番を見送ってしまった。そのぶん明日は、だれかの力になりたい。');
-  if (g.talked && end !== 'zangyo') L.push('途中で先輩の立ち話につかまった。長いけれど、最後はいつも笑ってしまう。');
-  else if (g.close >= 2 && !g.caught) L.push('部長と目が合いそうになって、何度かひやり。いつも見ていてくれる証拠だ。');
+  if (g.docs && end === 'giri') L.push(`部長に見つかって、書類を${g.docs}枚あずかった。頼りにされている重さ、ということにしておこう。`);
+  else if (g.talked && end !== 'zangyo') L.push('途中で先輩の立ち話につかまった。長いけれど、最後はいつも笑ってしまう。');
+  else if (g.close >= 2 && !g.caught) L.push('部長と目が合いそうになって、何度もギリギリで止まった。いつも見ていてくれる証拠だ。');
   L.push(...{
     legend: [`${time}、タイムカードをガチャッ。やりたいことを全部やって、堂々の定時退社。`, '気持ちよく帰れるのは、この職場のみんなのおかげ。'],
     ninja: [`${time}、だれにも気づかれず、しゅっと退社。忍者みたいだった。`, 'でも部長の机に、心の中で「おつかれさまです」と一礼。'],
@@ -744,13 +779,27 @@ function writeDiary(end) {
     miokuri: [`帰りぎわ、部長に見つかった。でも「ありがとう！ 早く帰って休めよ」と、${time}に笑顔で見送ってくれた。`, 'ちゃんと見てくれている人がいる。それだけで明日もがんばれる。'],
     zangyo: [`部長の「ちょっといい？」で、少しだけ残業。帰りは${time}。`, ['一緒に飲んだお茶が、じんわりあたたかかった。', '帰りにもらったチョコが、とびきり甘かった。', '二人でやると早い。頼ってもらえるのも、悪くない。'][g.talkIdx || 0]]
   }[end]);
-  return { end, day: g.st.day, time, lines: L, n: done.length, all: g.items.length, pts: g.pts };
+  return { end, day: g.st.day, time, lines: L, n: done.length, all: g.items.length, pts: g.pts, ...grade(end) };
+}
+// 点数：徳 + ギリギリ + 早帰り。目安は「お手伝い全部 + ステージごとの par」でS
+function grade(end) {
+  const out = end === 'miokuri' || end === 'zangyo';
+  const early = out ? 0 : Math.max(0, START_MIN + g.st.goal - Math.floor(g.outMin)) * EARLY_PT;
+  const thrill = g.close * THRILL_PT, total = g.pts + thrill + early;
+  const par = g.items.reduce((s, it) => s + it.m.pt, 0) + g.st.par, q = total / par;
+  const rank = out ? 'C' : q >= 1 && !g.docs ? 'S' : q >= .75 ? 'A' : q >= .45 ? 'B' : 'C';
+  const next = { C: out ? '打刻できればB以上をねらえる' : `Bまで あと${Math.ceil(par * .45) - total}点`, B: `Aまで あと${Math.ceil(par * .75) - total}点`, A: g.docs ? '見つからなければSも' : `Sまで あと${par - total}点`, S: '最高ランク！' }[rank];
+  return { rank, total, detail: `徳${g.pts} ＋ ギリギリ${g.close}回で${thrill} ＋ 早帰り${early}`, next };
 }
 function finish() {
   const end = judge(), d = writeDiary(end), fresh = !save.diaries[end];
   g.mode = 'end';
   save.diaries[end] = d;
-  if (end !== 'zangyo') save.cleared = Math.max(save.cleared, g.i + 1);
+  const best = save.best[g.i];
+  d.record = !!best && d.total > best.total;
+  if (!best || d.total > best.total) save.best[g.i] = { total: d.total, rank: d.rank };
+  // 自分でタイムカードを押せた日だけ、次の曜日が開く
+  if (!g.caught) save.cleared = Math.max(save.cleared, g.i + 1);
   store();
   showDiary(d, fresh, true);
 }
@@ -771,14 +820,16 @@ function showDiary(d, fresh, after) {
   n.innerHTML = `
     <svg class="coffee" viewBox="-60 -60 120 120" aria-hidden="true"><path d="${blobD(0, 0, 46, 45, .02)}" fill="none" stroke="#A9764A" stroke-width="7"/><path d="${blobD(1, 1, 41, 40, .03)}" fill="#C9986A" opacity=".25"/><circle cx="-54" cy="30" r="4" fill="#A9764A"/></svg>
     <div class="note-head"><div><p class="when">${esc(d.day)}日の日記${after && fresh ? '<span class="newtag">NEW</span>' : ''}</p><h2 id="dTitle">${e.name}</h2></div>
-      <p class="sticky">ちょい善行<b>${+d.n}/${+d.all}</b>+${+d.pts}pt</p></div>
+      <p class="sticky">${d.rank ? `ランク<b class="rank">${esc(d.rank)}</b>${+d.total}点` : `お手伝い<b>${+d.n}/${+d.all}</b>`}</p></div>
     <div class="lines">${d.lines.map((s) => `<p>${esc(s)}</p>`).join('')}</div>
     <div class="note-foot"><svg class="doodle" viewBox="0 0 150 104" aria-hidden="true">${DOODLE[d.end]()}</svg><svg class="seal" viewBox="-66 -76 132 142" role="img" aria-label="おつかれさま印">${seal(clamp(+d.n || 0, 0, 4))}</svg></div>`;
+  $('noteScore').hidden = !after;
+  if (after) $('noteScore').innerHTML = `${esc(d.detail)}<br><b>${d.record ? '自己ベスト更新！　' : ''}${esc(d.next)}</b>`;
   const b = $('noteBtns'); b.innerHTML = '';
   const btn = (t, cls, fn) => { const x = document.createElement('button'); x.type = 'button'; x.className = 'btn ' + cls; x.textContent = t; x.onclick = fn; b.appendChild(x); return x; };
   const close = () => $('diaryDlg').close();
   if (after) {
-    const i = g.i, next = d.end !== 'zangyo' && i < 2;
+    const i = g.i, next = !g.caught && i < 2;
     const play = (k) => () => { close(); startStage(k); };
     if (next) btn(`${STAGES[i + 1].day}日へ`, 'main', play(i + 1));
     btn('もう一回', next ? 'sub' : 'main', play(i));
@@ -803,7 +854,7 @@ function drawHome() {
   $('collectNum').textContent = `${Object.keys(ENDINGS).filter((k) => save.diaries[k]).length}/5`;
   $('days').innerHTML = STAGES.map((s, i) => {
     const lock = i > save.cleared;
-    return `<button type="button" class="day" data-i="${i}" ${lock ? 'disabled' : ''}><b>${s.day[0]}</b><span>${lock ? `${STAGES[i - 1].day}を<br>クリアで開く` : s.title}</span></button>`;
+    return `<button type="button" class="day" data-i="${i}" ${lock ? 'disabled' : ''}><b>${s.day[0]}</b><span>${lock ? `${STAGES[i - 1].day}を<br>クリアで開く` : s.title}</span>${save.best[i] ? `<em>${save.best[i].rank}・${+save.best[i].total}点</em>` : ''}</button>`;
   }).join('');
 }
 function homeArt() {
@@ -817,8 +868,9 @@ function homeArt() {
   const sv = (s) => `<svg viewBox="0 0 104 78" aria-hidden="true">${s}</svg>`;
   $('howList').innerHTML = [
     [sv(G(56, 72, mascot(HERO), '', .62) + line('M8 40h13M5 52h15M10 64h10')), '画面を長押しで進む', '出口のタイムカードを目指そう。'],
-    [sv(G(48, 76, mascot({ ...BOSS, look: 9, cls: 'flash' }), '', .66) + T(90, 26, '!', 24, 'style="fill:#D8642F"')), '光ったら、指をはなす！', '部長のメガネが合図。止まれば安心。'],
-    [sv(G(34, 74, mascot({ ...HERO, mood: 'happy' }), '', .56) + G(80, 74, mascot({ ...JUNIOR, mood: 'happy' }), '', .5) + heart(58, 14, .9)), '困りごとをお手伝い', `オレンジのボタンで。${GOOD_PT}ptたまると、見つかっても部長が味方に♪`]
+    [sv(G(48, 76, mascot({ ...BOSS, look: 9, cls: 'flash' }), '', .66) + T(90, 26, '!', 24, 'style="fill:#D8642F"')), '光ったら、指をはなす！', `見つかると残業書類が1枚。${MAX_DOC}枚で残業確定！`],
+    [sv(G(52, 74, mascot({ ...HERO, mood: 'worry', extra: docStack(1) }), '', .58) + spark(14, 24, 9) + spark(92, 40, 7)), 'ギリギリで止まると高得点', '振り向く直前まで粘ってみよう。'],
+    [sv(G(34, 74, mascot({ ...HERO, mood: 'happy' }), '', .56) + G(80, 74, mascot({ ...JUNIOR, mood: 'happy' }), '', .5) + heart(58, 14, .9)), 'お手伝いで徳を積む', `オレンジのボタンで。徳が${GOOD_PT}ptあれば、いざという時に部長が助けてくれる♪`]
   ].map(([a, b, c]) => `<li>${a}<div><b>${b}</b><span>${c}</span></div></li>`).join('');
 }
 function openCollect() {
@@ -840,11 +892,11 @@ function openHow(thenStage = -1) { pending = thenStage; $('howDlg').showModal();
 $('days').addEventListener('click', (e) => {
   const b = e.target.closest('.day'); if (!b || b.disabled) return;
   Sound.unlock();
-  if (!save.told) openHow(+b.dataset.i); else { startStage(+b.dataset.i); firstHint(); }
+  if (!save.told2) openHow(+b.dataset.i); else { startStage(+b.dataset.i); firstHint(); }
 });
 function firstHint() { hint(g.i === 0 ? '長押しで進む' : g.i === 1 ? '先輩の「!」にも注意' : '電話が鳴ったら、すぐ止まろう', g.i ? 3 : 0); }
 $('howOk').onclick = () => $('howDlg').close();
-$('howDlg').addEventListener('close', () => { save.told = true; store(); if (pending >= 0) { const i = pending; pending = -1; startStage(i); firstHint(); } });
+$('howDlg').addEventListener('close', () => { save.told2 = true; store(); if (pending >= 0) { const i = pending; pending = -1; startStage(i); firstHint(); } });
 $('howBtn').onclick = () => openHow();
 $('collectBtn').onclick = () => { Sound.unlock(); openCollect(); };
 $('colClose').onclick = () => $('colDlg').close();

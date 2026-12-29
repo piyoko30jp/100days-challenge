@@ -176,3 +176,20 @@ kbd{font:inherit;border:1.5px solid var(--ink);border-radius:6px;padding:0 6px;b
 }
 @media (prefers-reduced-motion:reduce){.shake,.bub,.blink{animation:none}}
 .outl{paint-order:stroke;stroke:#FFFBF2;stroke-width:6px;stroke-linejoin:round}
+
+/* 罰とごほうび */
+.play.hit .scene{animation:jolt .38s}
+@keyframes jolt{20%{transform:translate(-9px,4px)}40%{transform:translate(8px,-4px)}60%{transform:translate(-6px,2px)}80%{transform:translate(4px,0)}}
+.play::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 90px 24px #C9483D}
+.play.hit::after{animation:redflash 1.3s}
+@keyframes redflash{15%{opacity:.85}100%{opacity:0}}
+.sheets{display:flex;justify-content:center;gap:3px;margin-top:3px}
+.sheets i{width:12px;height:15px;border:2px solid #B9A795;border-radius:3px;background:#F1E6D6}
+.sheets .on{background:#E5695E;border-color:var(--ink)}
+.mood.hit{animation:pop .5s}
+.card-edge{width:66px}
+.sticky .rank{font-size:2rem;line-height:1.15;color:var(--rose)}
+.note-score{color:#FFFBF2;text-align:center;font-size:.88rem;margin-top:14px}
+.note-score b{font-size:1rem}
+.day em{font-style:normal;font-weight:700;font-size:.8rem;color:#A8483F}
+@media (prefers-reduced-motion:reduce){.play.hit .scene{animation:none}}
