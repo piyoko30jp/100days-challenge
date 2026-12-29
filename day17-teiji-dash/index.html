@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf3e4">
   <meta name="description" content="部長の目を盗みつつ、職場のちょっとしたお手伝い。定時退社を目指す、ほっこりステルスゲーム。">
   <title>#今日も定時で帰りたい｜徳積みオフィス・ステルスゲーム（無料）</title>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body data-screen="home">
 
@@ -36,10 +36,6 @@
     </div>
     <div class="card-edge" id="stampCard" aria-live="polite"></div>
     <p class="hint" id="hint"></p>
-    <button type="button" class="act" id="actBtn" hidden>
-      <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" class="ring-bg"/><circle cx="50" cy="50" r="45" class="ring" id="actRing" pathLength="100"/></svg>
-      <span id="actLabel"></span>
-    </button>
   </section>
 
   <button type="button" class="round mute" id="muteBtn" aria-label="音" aria-pressed="false">
@@ -50,7 +46,7 @@
   <dialog class="sheet" id="howDlg" aria-labelledby="howTitle">
     <h2 id="howTitle">あそびかた</h2>
     <ol class="how" id="howList"></ol>
-    <p class="keys">PCは <kbd>スペース</kbd> 長押しで進む、<kbd>Enter</kbd> でお手伝い</p>
+    <p class="keys">PCは <kbd>矢印</kbd> で進む、<kbd>スペース</kbd> 長押しでお手伝い（マウスでも遊べます）</p>
     <button type="button" class="btn main" id="howOk">わかった！</button>
   </dialog>
 
@@ -83,7 +79,7 @@
     <button type="button" class="btn sub" id="colClose">とじる</button>
   </dialog>
 
-  <script src="audio.js?v=2"></script>
-  <script src="app.js?v=2"></script>
+  <script src="audio.js?v=3"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

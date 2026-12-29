@@ -61,6 +61,7 @@ const Sound = (() => {
     step() { foot ^= 1; tone(foot ? 230 : 190, 0, 0.07, { type: 'triangle', vol: 0.16, to: 110 }); },
     warn() { tone(1175, 0, 0.1, { vol: 0.22 }); tone(1568, 0.1, 0.2, { vol: 0.22 }); },
     warnSenior() { tone(620, 0, 0.1, { type: 'triangle', vol: 0.24 }); tone(780, 0.11, 0.16, { type: 'triangle', vol: 0.24 }); },
+    notice() { tone(520, 0, 0.09, { type: 'triangle', vol: 0.26 }); tone(740, 0.09, 0.14, { type: 'triangle', vol: 0.26 }); },
     pop() { tone(420, 0, 0.11, { vol: 0.35, to: 900 }); },
     help() { [784, 988, 1319, 1568].forEach((f, i) => tone(f, i * 0.075, 0.32, { vol: 0.24 })); },
     charge(p) { tone(420 + p * 420, 0, 0.06, { type: 'triangle', vol: 0.1 }); },
