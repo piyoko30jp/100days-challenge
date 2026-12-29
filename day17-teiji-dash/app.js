@@ -48,7 +48,7 @@ const note = (x, y, c = '#5F86A0') => G(x, y, blob(-4, 7, 5, 4, c, 'ln', 'style=
 const drop = (x, y, s = 1) => G(x, y, P('M0 -7Q7 2 0 6Q-7 2 0 -7Z', '#A9D3E6', 'ln', 'style="stroke-width:2"'), '', s);
 
 /* =========================================================
-   2. 会社の人たち（2頭身）
+   2. マスコット（まめっこ社員たち）
    原点は足もと。高さはおよそ105。
    ========================================================= */
 function face(o) {
@@ -68,51 +68,39 @@ function face(o) {
     `<g class="f-worry">${eye(-gx)}${eye(gx)}${line(`M${-gx - 5} -70q5 -4 9 -2M${gx + 5} -70q-5 -4 -9 -2M-5 -49.500q2.5 -3 5 0q2.5 3 5 0`, 'ln nf', 'style="stroke-width:2.4"')}<g class="sweat">${drop(33, -76, 1.15)}</g></g>` +
     glasses + glint;
 }
-// 髪型：back＝頭の後ろ、front＝前髪、rear＝後ろ姿のときに頭をおおう髪
-const CAP = 'M-39 -56C-45 -92 -20 -102 0 -102C20 -102 45 -92 39 -56Q34 -64 32 -75';
-const REAR = 'M-39 -58C-43 -92 -20 -102 0 -102C20 -102 43 -92 39 -58C38 -44 28 -37 0 -37C-28 -37 -38 -44 -39 -58Z';
-const HAIR = {
-  short: { front: (c) => P(CAP + 'Q17 -72 7 -83Q-6 -72 -30 -76Q-34 -66 -39 -56Z', c) + line('M4 -101q-2 -11 8 -12') },
-  part: { front: (c) => P(CAP + 'Q8 -76 -17 -90Q-22 -78 -32 -75Q-34 -66 -39 -56Z', c) + line('M-17 -90q-2 -6 2 -10', 'ln nf thin') },
-  curl: { front: (c) => [[-33, -72, 11], [-27, -88, 13], [-10, -96, 13], [9, -97, 13], [26, -89, 13], [34, -73, 11]].map(([x, y, r]) => blob(x, y, r, r, c)).join('') + `<path d="M-32 -76Q-28 -98 0 -99Q28 -98 32 -76Q16 -84 0 -80Q-16 -84 -32 -76Z" fill="${c}"/>`, rear: (c) => [[-31, -48, 11], [31, -48, 11], [-14, -40, 11], [14, -40, 11]].map(([x, y, r]) => blob(x, y, r, r, c)).join('') },
-  bob: { back: (c) => P('M-42 -62C-46 -96 -20 -103 0 -103C20 -103 46 -96 42 -62Q46 -40 38 -29Q20 -24 0 -26Q-20 -24 -38 -29Q-46 -40 -42 -62Z', c), front: (c) => P('M-41 -44C-47 -92 -20 -102 0 -102C20 -102 47 -92 41 -44Q34 -50 32 -74Q12 -80 0 -75Q-14 -80 -32 -74Q-34 -50 -41 -44Z', c), rear: (c) => P('M-42 -62C-46 -96 -20 -103 0 -103C20 -103 46 -96 42 -62Q46 -40 38 -29Q20 -24 0 -26Q-20 -24 -38 -29Q-46 -40 -42 -62Z', c) },
-  tail: { back: (c) => P('M26 -88Q58 -92 55 -62Q54 -42 43 -36Q44 -56 30 -68Z', c), front: (c) => P(CAP + 'Q20 -86 -4 -84Q-22 -80 -32 -72Q-34 -64 -39 -56Z', c) + blob(33, -87, 6, 6, '#E9877E', 'ln thin'), rear: (c) => P('M-9 -84Q-19 -50 0 -26Q19 -50 9 -84Z', c) + blob(0, -84, 8, 6, '#E9877E', 'ln thin') },
-  bun: { back: (c) => blob(0, -107, 15, 13, c), front: (c) => P(CAP + 'Q14 -80 0 -91Q-14 -80 -32 -75Q-34 -66 -39 -56Z', c), rear: (c) => blob(0, -100, 15, 13, c) }
-};
 function mascot(o = {}) {
-  o = { skin: '#FBE0C8', hair: '#6B4E3D', style: 'short', top: '#8FB3C6', legs: '#6F7F92', dir: 'front', mood: 'normal', look: 0, ...o };
-  const h = HAIR[o.style], w = o.wide || 1;
-  const leg = (s) => P(`M${s * 5} -14L${s * 4} -3H${s * 20}L${s * 20} -14Z`, o.legs) + blob(s * 13, -2, 10, 5.5, '#7A5A47');
-  const arm = (s) => `<g class="arm${s < 0 ? 'L' : 'R'}">${blob(s * 31, -17, 6, 6, o.skin)}${P(`M${s * 20} -36Q${s * 34} -34 ${s * 37} -21L${s * 26} -17Q${s * 25} -22 ${s * 20} -23Z`, o.top)}</g>`;
-  const collar = o.suit
-    ? P('M-11 -35L0 -13L11 -35Z', '#FFF', 'ln thin') + line('M-13 -36L-1 -12V-8M13 -36L1 -12', 'ln nf thin')
-    : P('M-11 -36L-3 -26L0 -31L3 -26L11 -36Z', '#FFF', 'ln thin');
-  const tie = o.tie ? P('M-4 -33h8l-2 5l4 10l-6 6l-6 -6l4 -10Z', o.tie, 'ln thin') : '';
-  const badge = o.badge ? line('M-12 -36L0 -19L12 -36', 'ln nf', `style="stroke:${o.badge};stroke-width:3.5"`) + box(-7, -21, 14, 11, '#fff', 3, 'ln thin') : '';
-  const bag = o.bag ? `<g class="frontv">${line('M-19 -36Q0 -22 20 -14')}${box(12, -21, 21, 17, '#C98F62', 5)}${line('M13 -15h19', 'ln nf thin')}</g><g class="backv">${line('M19 -36Q0 -22 -20 -12')}</g>` : '';
-  const mug = o.mug ? `<g class="frontv">${box(-45, -31, 16, 17, '#FFF6E4', 4, 'ln thin')}${line('M-45 -27q-7 3 0 8', 'ln nf thin')}${line('M-40 -36q-3 -4 0 -7M-34 -36q3 -4 0 -7', 'ln nf', 'style="stroke-width:1.8;opacity:.6"')}</g>` : '';
+  o = { fur: '#F7E6CB', belly: '#FFF8EA', ear: '#F0BDB2', dir: 'front', mood: 'normal', look: 0, ...o };
+  const arm = (side) => `<g class="arm${side < 0 ? 'L' : 'R'}">${P(`M${side * 23} -34Q${side * 37} -30 ${side * 34} -19Q${side * 29} -12 ${side * 22} -20Z`, o.fur)}</g>`;
+  const bag = o.bag ? `<g class="frontv">${line('M-19 -37Q0 -22 20 -14')}${box(12, -21, 21, 17, '#C98F62', 5)}${line('M13 -15h19', 'ln nf thin')}</g><g class="backv">${line('M19 -37Q0 -22 -20 -14')}</g>` : '';
+  const tie = o.tie ? `<g class="frontv">${P('M-5 -33h10l-3 6l5 13l-7 7l-7 -7l5 -13Z', o.tie)}</g>` : '';
+  const badge = o.badge ? `<g class="frontv">${line('M-12 -36L0 -21L12 -36', 'ln nf', `style="stroke:${o.badge};stroke-width:3.5"`)}${box(-7, -22, 14, 11, '#fff', 3, 'ln thin')}</g>` : '';
+  const mug = o.mug ? `<g class="frontv">${box(-41, -30, 16, 17, '#DDEBF0', 4, 'ln thin')}${line('M-41 -26q-7 3 0 8', 'ln nf thin')}${line('M-36 -35q-3 -4 0 -7M-30 -35q3 -4 0 -7', 'ln nf', 'style="stroke-width:1.8;opacity:.6"')}</g>` : '';
+  const tuft = o.tuft === 'leaf' ? P('M0 -94Q-15 -101 -13 -109Q-1 -109 0 -96Q3 -110 15 -107Q14 -97 0 -94Z', '#A9BF9C')
+    : o.tuft === 'curl' ? line('M-9 -94q-2 -13 7 -12q7 2 2 7M2 -95q4 -11 11 -7')
+    : o.tuft === 'bow' ? P('M17 -91q-13 -10 -13 2q1 9 13 -2q11 -12 13 0q1 10 -13 -2Z', '#E9A9A0') : '';
+  const w = o.wide || 1;
   return `<g class="mas ${o.cls || ''}" data-mood="${o.mood}" data-dir="${o.dir}">
-    <g class="feet"><g class="fL">${leg(-1)}</g><g class="fR">${leg(1)}</g></g>
+    <g class="feet"><g class="fL">${blob(-13, -3, 10, 6, o.fur)}</g><g class="fR">${blob(13, -3, 10, 6, o.fur)}</g></g>
     <g class="up">
-      <g class="frontv">${h.back ? h.back(o.hair) : ''}</g>
-      <g transform="scale(${w} 1)">${P('M-20 -38Q-27 -22 -24 -10Q0 -5 24 -10Q27 -22 20 -38Z', o.top)}</g>
-      <g class="frontv">${collar}${tie}${badge}</g>${bag}
-      <g transform="scale(${w} 1)">${arm(-1)}${arm(1)}</g>${mug}
-      ${blob(-38, -57, 6, 8, o.skin)}${blob(38, -57, 6, 8, o.skin)}
-      ${P('M-37 -59C-38 -84 -20 -95 0 -95C20 -95 38 -84 37 -59C36 -38 20 -31 0 -31C-20 -31 -36 -38 -37 -59Z', o.skin)}
-      <g class="frontv">${h.front(o.hair)}<g class="face" transform="translate(${o.look} 0)">${face(o)}</g></g>
-      <g class="backv">${P(REAR, o.hair)}${h.rear ? h.rear(o.hair) : ''}</g>
+      <g transform="scale(${w} 1)">${P('M-23 -38Q-32 -14 -23 -5Q0 3 23 -5Q32 -14 23 -38Z', o.fur)}
+      <g class="frontv"><path d="${blobD(0, -17, 15, 12)}" fill="${o.belly}"/></g></g>
+      <g class="backv">${blob(0, -10, 8, 7, o.belly)}</g>
+      ${tie}${badge}${bag}${arm(-1)}${arm(1)}${mug}
+      ${blob(-26, -86, 11, 11, o.fur)}${blob(26, -86, 11, 11, o.fur)}
+      <g class="frontv"><path d="${blobD(-26, -86, 5.5, 5.5)}" fill="${o.ear}"/><path d="${blobD(26, -86, 5.5, 5.5)}" fill="${o.ear}"/></g>
+      ${P('M-39 -59C-40 -84 -20 -95 0 -95C20 -95 40 -84 39 -59C38 -36 20 -30 0 -30C-20 -30 -38 -36 -39 -59Z', o.fur)}
+      ${tuft}
+      <g class="frontv"><g class="face" transform="translate(${o.look} 0)">${face(o)}</g></g>
       ${o.extra || ''}
-    </g></g>`;
+    </g></g>`.replace(/(\.\d)00/g, '$1');
 }
-const HERO = { hair: '#7A5642', style: 'short', top: '#F2A766', legs: '#7C8BA0', bag: true, look: 7 };
-const BOSS = { skin: '#F5D3B5', hair: '#8D8984', style: 'part', top: '#56718A', legs: '#4C6177', suit: true, glasses: true, tie: '#C9625A', wide: 1.16 };
-const SENIOR = { hair: '#57453C', style: 'curl', top: '#8CC0D6', legs: '#8A7462', mug: true, badge: '#C9625A' };
-const JUNIOR = { hair: '#B98554', style: 'part', top: '#A9C79B', legs: '#7C8BA0', badge: '#EE9A5B' };
-const MATE = { hair: '#8A5B45', style: 'bob', top: '#F0B2AA', legs: '#8A7462', badge: '#5F86A0' };
-const SENPAI = { skin: '#F2CDAA', hair: '#4F403A', style: 'bun', top: '#F0CF7E', legs: '#6F7F92', badge: '#A9BF9C' };
-const MATE2 = { hair: '#5E463B', style: 'tail', top: '#C9B8DC', legs: '#7C8BA0', badge: '#A9BF9C' };
-const STAFF = [MATE2, MATE, SENPAI, JUNIOR, { ...SENIOR, mug: false, top: '#D8E2C6' }];
+const HERO = { fur: '#F9E8CC', tuft: 'leaf', bag: true, look: 7 };
+const BOSS = { fur: '#D3B08C', belly: '#F0DCC0', ear: '#C98F7E', glasses: true, tie: '#5F86A0', wide: 1.14 };
+const SENIOR = { fur: '#BFD3DB', belly: '#EDF5F6', ear: '#E3B4B4', tuft: 'curl', mug: true, badge: '#C9625A' };
+const JUNIOR = { fur: '#C3D3B4', belly: '#EEF4E4', ear: '#E9B9AC', tuft: 'leaf', badge: '#EE9A5B' };
+const MATE = { fur: '#EDC4BB', belly: '#FBE9E3', ear: '#D98F87', tuft: 'bow', badge: '#5F86A0' };
+const SENPAI = { fur: '#F0D9A6', belly: '#FDF4DF', ear: '#E0A98F', tuft: 'bow', badge: '#A9BF9C' };
+const MATE2 = { fur: '#E6D3F0'.replace('E6D3F0', 'DCD0E0'), belly: '#F5EFF6', ear: '#D9A5B5', tuft: 'curl', badge: '#A9BF9C' };
 
 /* =========================================================
    3. オフィス家具（1マス＝100。原点は手前のまんなか）
@@ -129,7 +117,7 @@ const WALLS = {
   locker: () => [-48, 0].map((x) => box(x, -100, 48, 100, '#B9CCD3', 6) + line(`M${x + 14} -85h20M${x + 14} -77h20`, 'ln nf thin') + `<circle cx="${x + 38}" cy="-46" r="3" fill="${INK}"/>`).join(''),
   part: () => box(-49, -86, 98, 80, '#C9D9C2', 10) + box(-36, -72, 30, 24, '#FFFBF2', 3, 'ln thin') + heart(-21, -60, .7) + box(4, -66, 26, 32, '#F7E3A8', 3, 'ln thin') + box(-42, -8, 12, 8, '#C49A6C', 3) + box(30, -8, 12, 8, '#C49A6C', 3),
   desk: () => desk(100) + monitor(-16) + papers(32, 2),
-  busy: () => G(14, -22, mascot({ ...pick(STAFF), dir: 'back' }), '', .72) + desk(100) + monitor(-20),
+  busy: () => G(14, -22, mascot({ ...MATE2, dir: 'back' }), '', .72) + desk(100) + monitor(-20),
   green: () => [-30, 0, 30].map((x, i) => leaf(x - 5, -30, -20 + i * 6, 46, '#9DB98E') + leaf(x + 5, -30, 14 + i * 6, 50, '#B4CBA4')).join('') + box(-48, -36, 96, 36, '#E3C39C', 9),
   boxes: () => box(-46, -44, 50, 44, '#D9B48A', 5) + line('M-21 -43v14', 'ln nf thin') + box(4, -60, 44, 60, '#E3C39C', 5) + line('M26 -59v16', 'ln nf thin') + box(-40, -80, 40, 36, '#EBD0AC', 5) + line('M-20 -79v12', 'ln nf thin')
 };
@@ -709,7 +697,7 @@ function render() {
   const back = g.look[1] < 0 && (g.moving || g.helping), dir = back ? 'back' : 'front';
   if (el.heroM.dataset.mood !== mood) el.heroM.dataset.mood = mood;
   if (el.heroM.dataset.dir !== dir) el.heroM.dataset.dir = dir;
-  el.face.setAttribute('transform', `translate(${g.look[0] * 8} 0)`);
+  el.face.setAttribute('transform', `translate(${g.look[0] * 11} 0)`);
   el.heroM.classList.toggle('shake', noticed || !!g.helping);
   setD(el.paper, !g.moving && !g.carry && !g.helping && g.started && g.mode === 'play' && g.freeze <= 0);
   setD(el.load, !!g.carry && !back);
@@ -753,7 +741,7 @@ function drawWatcher(w) {
     if (w.meter > 0) mark = '？'; else if (w.s === 'turn') { mark = '!'; flash = true; }
   }
   const hop = w.moving || k > 0 && k < 1 ? Math.abs(Math.sin(w.step * 6 + k * 9)) : 0;
-  const c = Math.cos(a), s = Math.sin(a), dir = s < -.6 && !flash && !k ? 'back' : 'front', look = Math.round(c * 9);
+  const c = Math.cos(a), s = Math.sin(a), dir = s < -.6 && !flash && !k ? 'back' : 'front', look = Math.round(c * 13);
   w.py = Y(y);
   w.el.setAttribute('transform', `translate(${f1(X(x))} ${f1(w.py)}) scale(${boss ? .95 : .82})`);
   w.body.setAttribute('transform', `translate(0 ${f1(-hop * 6)}) scale(${(1 - hop * .02).toFixed(3)} ${(1 + hop * .03 + Math.sin(g.t * 2.4) * .008).toFixed(3)})`);
