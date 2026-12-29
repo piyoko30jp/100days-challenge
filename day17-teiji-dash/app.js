@@ -1,4 +1,4 @@
-/* #今日も定時で帰りたい｜徳積みオフィス・ステルスゲーム（無料） */
+/* #今日も定時で帰りたい｜徳積みオフィス・ステルスゲーム */
 'use strict';
 const $ = (id) => document.getElementById(id);
 const INK = '#4A3B32';
