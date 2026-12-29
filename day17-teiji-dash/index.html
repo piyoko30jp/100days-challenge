@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fbf3e4">
+  <meta name="description" content="部長の目を盗みつつ、職場のちょっとしたお手伝い。定時退社を目指す、ほっこりステルスゲーム。">
+  <title>#今日も定時で帰りたい｜徳積みオフィス・ステルスゲーム（無料）</title>
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body data-screen="home">
+
+  <!-- ホーム -->
+  <main class="home" id="home">
+    <a class="round portal" href="../index.html" aria-label="作品一覧へもどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7"/></svg></a>
+    <div class="home-in">
+      <h1 class="logo"><span class="logo-main"><span>#今日も</span><span>定時で帰りたい</span></span><span class="logo-sub">徳積みオフィス・ステルスゲーム（無料）</span></h1>
+      <div class="home-art" id="homeArt" aria-hidden="true"></div>
+      <div class="days" id="days"></div>
+      <div class="home-links">
+        <button type="button" class="btn sub" id="collectBtn">集めた日記 <b id="collectNum">0/5</b></button>
+        <button type="button" class="btn sub" id="howBtn">あそびかた</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ゲーム -->
+  <section class="play" id="play" aria-label="ゲーム画面">
+    <svg class="scene" id="scene" aria-hidden="true"></svg>
+    <div class="hud">
+      <button type="button" class="round" id="quitBtn" aria-label="ホームにもどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5M6.5 10v9h11v-9"/></svg></button>
+      <div class="hud-mid">
+        <div class="hud-line"><b id="hudDay">月曜</b><span id="hudClock" class="clock">17:30</span><span id="hudGoal" class="goal"></span></div>
+        <div class="track"><i id="hudBar"></i></div>
+      </div>
+    </div>
+    <div class="card-edge" id="stampCard" aria-live="polite"></div>
+    <p class="hint" id="hint"></p>
+    <button type="button" class="act" id="actBtn" hidden>
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" class="ring-bg"/><circle cx="50" cy="50" r="45" class="ring" id="actRing" pathLength="100"/></svg>
+      <span id="actLabel"></span>
+    </button>
+  </section>
+
+  <button type="button" class="round mute" id="muteBtn" aria-label="音" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="m15.5 9.5 5 5m0-5-5 5"/></svg>
+  </button>
+
+  <!-- あそびかた -->
+  <dialog class="sheet" id="howDlg" aria-labelledby="howTitle">
+    <h2 id="howTitle">あそびかた</h2>
+    <ol class="how" id="howList"></ol>
+    <p class="keys">PCは <kbd>スペース</kbd> 長押しで進む、<kbd>Enter</kbd> でお手伝い</p>
+    <button type="button" class="btn main" id="howOk">わかった！</button>
+  </dialog>
+
+  <!-- 部長との会話 -->
+  <dialog class="sheet talk" id="talkDlg" aria-labelledby="talkText">
+    <div id="talkArt" aria-hidden="true"></div>
+    <p class="speech" id="talkText"></p>
+    <p class="talk-note" id="talkNote"></p>
+    <button type="button" class="btn main" id="talkOk">日記を書く</button>
+  </dialog>
+
+  <!-- タイムカード -->
+  <dialog class="sheet tc" id="tcDlg" aria-labelledby="tcTitle">
+    <h2 id="tcTitle">出口に着いた！</h2>
+    <div id="tcArt" aria-hidden="true"></div>
+    <button type="button" class="btn main big" id="tcBtn">タイムカードを押す</button>
+  </dialog>
+
+  <!-- 日記 -->
+  <dialog class="note-dlg" id="diaryDlg" aria-labelledby="dTitle">
+    <article class="note" id="note"></article>
+    <div class="note-btns" id="noteBtns"></div>
+  </dialog>
+
+  <!-- コレクション -->
+  <dialog class="sheet wide" id="colDlg" aria-labelledby="colTitle">
+    <h2 id="colTitle">集めた日記 <b id="colNum"></b></h2>
+    <div class="col-list" id="colList"></div>
+    <button type="button" class="btn sub" id="colClose">とじる</button>
+  </dialog>
+
+  <script src="audio.js?v=1"></script>
+  <script src="app.js?v=1"></script>
+</body>
+</html>
