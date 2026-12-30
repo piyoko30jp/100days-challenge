@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f3ec">
+  <title>LINEスタンプ制作スタジオ｜企画から申請準備まで1画面で</title>
+  <meta name="description" content="セリフの企画、画像生成AI用プロンプト、背景透過と文字入れ、トーク画面プレビュー、申請用テキストまで。LINEスタンプ8個づくりを1画面で進められるWebアプリです。">
+  <link rel="canonical" href="https://piyoko30jp.github.io/100days-challenge/day18-sticker-studio/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="LINEスタンプ制作スタジオ">
+  <meta property="og:description" content="企画・プロンプト・文字入れ・プレビュー・申請文まで、スタンプ8個づくりを1画面で。">
+  <meta property="og:url" content="https://piyoko30jp.github.io/100days-challenge/day18-sticker-studio/">
+  <link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+  <header class="top">
+    <a class="home" href="../index.html" aria-label="100日チャレンジの作品一覧へ戻る"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7"/></svg></a>
+    <h1>LINEスタンプ制作スタジオ</h1>
+    <span class="saved" id="saved" role="status">自動保存されます</span>
+  </header>
+
+  <nav class="steps" role="tablist" aria-label="制作の手順">
+    <button type="button" role="tab" id="tab-plan" aria-controls="plan" data-tab="plan"><b>1</b><span><strong>企画</strong><small>企画・トレンド部</small></span><em></em></button>
+    <button type="button" role="tab" id="tab-prompt" aria-controls="prompt" data-tab="prompt"><b>2</b><span><strong>プロンプトで<wbr>画像生成</strong><small>デザイン・プロンプト部</small></span><em></em></button>
+    <button type="button" role="tab" id="tab-edit" aria-controls="edit" data-tab="edit"><b>3</b><span><strong>文字入れ<wbr>＆透過</strong><small>文字入れ・加工部</small></span><em></em></button>
+    <button type="button" role="tab" id="tab-publish" aria-controls="publish" data-tab="publish"><b>4</b><span><strong>プレビュー<wbr>＆申請</strong><small>広報・申請部</small></span><em></em></button>
+  </nav>
+
+  <main>
+    <section id="plan" role="tabpanel" aria-labelledby="tab-plan" hidden></section>
+    <section id="prompt" role="tabpanel" aria-labelledby="tab-prompt" hidden></section>
+    <section id="edit" role="tabpanel" aria-labelledby="tab-edit" hidden></section>
+    <section id="publish" role="tabpanel" aria-labelledby="tab-publish" hidden></section>
+  </main>
+
+  <footer>
+    <p>画像と作業内容は、このブラウザの中だけに保存されます。外部には送信しません。</p>
+    <button type="button" class="link" id="resetAll">すべて消して最初から始める</button>
+  </footer>
+
+  <input type="file" id="file" accept="image/*" multiple hidden>
+  <div class="toast" id="toast" role="status" hidden><span></span><button type="button"></button></div>
+  <dialog id="resetDialog">
+    <h2>すべて消しますか？</h2>
+    <p>セリフ、読み込んだ画像、文字の設定、チェック状態がすべて消えます。元には戻せません。</p>
+    <form method="dialog"><button class="btn" value="no">やめる</button><button class="btn danger" value="yes">すべて消す</button></form>
+  </dialog>
+  <noscript>このアプリを使うには、ブラウザのJavaScriptを有効にしてください。</noscript>
+  <script src="templates.js?v=2"></script>
+  <script src="app.js?v=2"></script>
+</body>
+</html>
