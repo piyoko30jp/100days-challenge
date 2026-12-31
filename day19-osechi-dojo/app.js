@@ -1,5 +1,5 @@
 'use strict';
-/* 全国おせち三段重・詰め合わせ道場 */
+/* 福、詰めました。｜全国おせち三段重 */
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
