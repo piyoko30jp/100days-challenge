@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1030">
+  <meta name="description" content="心のモヤモヤを紙に書いて焚き火にくべると、燃えて、光になって昇っていく。書いた言葉は保存も送信もされません。">
+  <title>モヤモヤ成仏キャンプ</title>
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <div class="stage" id="stage">
+    <!-- 夜空 -->
+    <canvas id="aurora" class="aurora" width="160" height="70" aria-hidden="true"></canvas>
+    <svg class="sky" id="sky" aria-hidden="true"></svg>
+    <svg class="moon" viewBox="0 0 80 80" aria-hidden="true">
+      <circle cx="40" cy="40" r="38" fill="url(#moonGlow)"/>
+      <path d="M47 18a23 23 0 1 0 14 34A19 19 0 0 1 47 18Z" fill="#f8e9bd"/>
+      <defs><radialGradient id="moonGlow"><stop offset="0" stop-color="#f8e9bd" stop-opacity=".28"/><stop offset="1" stop-color="#f8e9bd" stop-opacity="0"/></radialGradient></defs>
+    </svg>
+
+    <!-- 丘と森（app.js で木立を生成） -->
+    <svg class="land" id="land" width="3200" height="1600" viewBox="0 0 3200 1600" aria-hidden="true"></svg>
+
+    <!-- キャンプ場の小物。原点(0,0)が焚き火の根元 -->
+    <svg class="camp" id="camp" viewBox="-300 -300 600 400" width="600" height="400" aria-hidden="true">
+      <defs>
+        <linearGradient id="barkL" x1="0" x2="1"><stop offset="0" stop-color="#2a1f26"/><stop offset="1" stop-color="#8a5230"/></linearGradient>
+        <linearGradient id="barkFire" x1="0" x2="1"><stop offset="0" stop-color="#3a2420"/><stop offset=".5" stop-color="#a3512a"/><stop offset="1" stop-color="#3a2420"/></linearGradient>
+        <linearGradient id="mugG" x1="0" x2="1"><stop offset="0" stop-color="#f0a35a"/><stop offset=".45" stop-color="#b9543a"/><stop offset="1" stop-color="#5a2a30"/></linearGradient>
+        <radialGradient id="lampGlow"><stop offset="0" stop-color="#ffd98a" stop-opacity=".62"/><stop offset=".35" stop-color="#ffbe5c" stop-opacity=".2"/><stop offset="1" stop-color="#ffbe5c" stop-opacity="0"/></radialGradient>
+        <linearGradient id="catG" x1="0" x2="1"><stop offset=".45" stop-color="#0c0f20"/><stop offset="1" stop-color="#4a2c2a"/></linearGradient>
+      </defs>
+
+      <!-- Lv.3 丸太の椅子 -->
+      <g class="item" data-need="3">
+        <ellipse cx="-142" cy="7" rx="62" ry="7" fill="#03060f" opacity=".6"/>
+        <rect x="-196" y="-27" width="100" height="32" rx="14" fill="url(#barkL)"/>
+        <path d="M-182-18h40M-176-8h52M-150-1h34" stroke="#1d151b" stroke-width="2" stroke-linecap="round" opacity=".6"/>
+        <ellipse cx="-102" cy="-11" rx="10" ry="16" fill="#d99a5b"/>
+        <ellipse cx="-102" cy="-11" rx="6" ry="10" fill="none" stroke="#9a6035" stroke-width="1.6"/>
+        <ellipse cx="-102" cy="-11" rx="2" ry="4" fill="#9a6035"/>
+      </g>
+
+      <!-- Lv.5 猫 -->
+      <g class="item" data-need="5">
+        <g transform="translate(-152 -25)">
+          <path class="cat-tail" d="M-17-4C-34 0-42-9-37-22" fill="none" stroke="#0c0f20" stroke-width="6.5" stroke-linecap="round"/>
+          <path d="M-19 0C-29-7-28-28-17-38C-9-45-5-48-3-54L-3-71L5-65Q9-66.500 12-65L19-71L20-56Q25-51 20-47Q16-44 15-41C18-30 16-16 16-5L22-3Q23 0 20 0Z" fill="url(#catG)"/>
+          <path d="M20-58Q25-51 20-47Q16-44 15-41C18-30 16-16 16-5" fill="none" stroke="#f0a35a" stroke-width="1.5" stroke-linecap="round" opacity=".8"/>
+          <path class="cat-eye" d="M11-55q3 2.500 6 0" fill="none" stroke="#ffd98a" stroke-width="1.500" stroke-linecap="round"/>
+        </g>
+      </g>
+
+      <!-- Lv.3 ランタン -->
+      <g class="item" data-need="3">
+        <ellipse cx="186" cy="2" rx="22" ry="4" fill="#03060f" opacity=".6"/>
+        <path d="M188 2V-128Q188-148 170-148Q156-148 156-134" fill="none" stroke="#3b2f38" stroke-width="5" stroke-linecap="round"/>
+        <g class="lantern">
+          <circle class="lamp-glow" cx="156" cy="-98" r="82" fill="url(#lampGlow)"/>
+          <path d="M146-118Q156-142 166-118" fill="none" stroke="#6e5040" stroke-width="2.500"/>
+          <path d="M143-118h26l4 7h-34Z" fill="#6e5040"/>
+          <rect x="142" y="-111" width="28" height="30" rx="5" fill="#ffdf9a"/>
+          <path d="M156-87q-6-7 0-17q6 10 0 17Z" fill="#fff8e0"/>
+          <path d="M149-111v30M163-111v30" stroke="#8a6044" stroke-width="1.600"/>
+          <path d="M139-81h34l-3 8h-28Z" fill="#6e5040"/>
+        </g>
+      </g>
+
+      <!-- Lv.2 マグカップ -->
+      <g class="item" data-need="2">
+        <ellipse cx="112" cy="9" rx="32" ry="6" fill="#03060f" opacity=".55"/>
+        <path d="M82 6Q82-7 98-9H126Q142-7 142 6Q112 13 82 6Z" fill="#373b58"/>
+        <path d="M84 2Q86-7 98-9H118" fill="none" stroke="#d88a50" stroke-width="1.500" opacity=".7"/>
+        <path d="M122-27q12-1 11 7t-12 6" fill="none" stroke="#7a3a34" stroke-width="4"/>
+        <path d="M98-32h26v17q0 7-7 7h-12q-7 0-7-7Z" fill="url(#mugG)"/>
+        <ellipse cx="111" cy="-32" rx="13" ry="3.500" fill="#4a2420"/>
+        <ellipse cx="111" cy="-31.500" rx="10.500" ry="2.300" fill="#e9c08f"/>
+        <g class="steam" fill="none" stroke="#fff4dc" stroke-width="3" stroke-linecap="round">
+          <path d="M106-38q-5-7 0-14t0-14"/><path d="M116-38q5-7 0-14t0-14"/>
+        </g>
+      </g>
+
+      <!-- 奥の薪 -->
+      <ellipse cx="0" cy="8" rx="86" ry="15" fill="#03050c" opacity=".65"/>
+      <g>
+        <g transform="rotate(-19 0 -8)"><rect x="-62" y="-18" width="124" height="19" rx="9" fill="url(#barkFire)"/><ellipse cx="57" cy="-8.500" rx="6" ry="9" fill="#c98a55"/></g>
+        <g transform="rotate(19 0 -8)"><rect x="-62" y="-18" width="124" height="19" rx="9" fill="url(#barkFire)"/><ellipse cx="-57" cy="-8.500" rx="6" ry="9" fill="#c98a55"/></g>
+      </g>
+    </svg>
+
+    <!-- 炎・紙・光 -->
+    <canvas id="fx" class="fx" aria-hidden="true"></canvas>
+
+    <!-- 手前の薪と石 -->
+    <svg class="camp" id="campFront" viewBox="-300 -300 600 400" width="600" height="400" aria-hidden="true">
+      <defs>
+        <linearGradient id="frontLog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9732f"/><stop offset=".35" stop-color="#6e3a26"/><stop offset="1" stop-color="#24171c"/></linearGradient>
+        <linearGradient id="stoneG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b87850"/><stop offset=".35" stop-color="#4b4760"/><stop offset="1" stop-color="#1b2038"/></linearGradient>
+      </defs>
+      <g transform="rotate(4)"><rect x="-54" y="-9" width="108" height="19" rx="9" fill="url(#frontLog)"/><ellipse cx="50" cy=".5" rx="6" ry="9" fill="#c98a55"/><ellipse cx="50" cy=".5" rx="3" ry="5" fill="none" stroke="#85522f" stroke-width="1.300"/></g>
+      <g fill="url(#stoneG)">
+        <path d="M-94 12q0-13 15-13t15 12q-2 9-15 9t-15-8Z"/><path d="M-66 18q1-12 17-11t15 11q-2 8-17 8t-15-8Z"/>
+        <path d="M-33 22q1-12 17-12t17 11q-2 8-18 8t-16-7Z"/><path d="M2 21q0-11 16-12t16 11q-1 8-16 8t-16-7Z"/>
+        <path d="M35 18q1-12 16-12t15 10q-1 9-15 9t-16-7Z"/><path d="M65 12q0-13 14-13t15 12q-1 9-15 9t-14-8Z"/>
+      </g>
+    </svg>
+  </div>
+
+  <header class="top">
+    <a class="round-btn" href="../index.html" aria-label="作品一覧へもどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5 7.500 12l7 7"/></svg></a>
+    <h1>モヤモヤ成仏キャンプ</h1>
+    <dl class="stats" id="stats">
+      <div><dt>手放した数</dt><dd><b id="stReleased">0</b><small id="stTonight"></small></dd></div>
+      <div><dt>幸せポイント</dt><dd><b id="stPoints">0</b></dd></div>
+      <div class="lv"><dt>キャンプ</dt><dd>Lv.<b id="stLevel">1</b><small id="stNext"></small></dd></div>
+    </dl>
+    <button type="button" class="sound-btn" id="soundBtn" aria-label="焚き火の音" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500Z"/><path class="wave" d="M15 9.200q2 2.800 0 5.600M17.800 6.800q4 5.200 0 10.400"/><path class="cross" d="m15.500 9.500 5 5m0-5-5 5"/></svg>
+      <span><i>焚き火の</i>音 <b id="soundState">OFF</b></span>
+    </button>
+  </header>
+
+  <p class="blessing" id="blessing" role="status"></p>
+  <p class="gain" id="gain" aria-hidden="true"></p>
+  <p class="toast" id="toast" role="status"></p>
+
+  <form class="desk" id="desk" autocomplete="off">
+    <div class="paper" id="paper">
+      <div class="paper-head">
+        <label for="memo">いまのモヤモヤ</label>
+        <span class="grip"><svg viewBox="0 0 16 10" aria-hidden="true"><path d="M2 2h12M2 5h12M2 8h12"/></svg>つまんで焚き火へ</span>
+      </div>
+      <textarea id="memo" maxlength="200" rows="3" spellcheck="false" autocomplete="off" autocorrect="off" placeholder="だれにも見せない紙です。どうぞ。"></textarea>
+    </div>
+    <div class="examples" role="group" aria-labelledby="exLabel">
+      <span class="ex-label" id="exLabel">たとえば</span>
+      <div class="chips" id="chips"></div>
+    </div>
+    <fieldset class="weights">
+      <legend>重さ</legend>
+      <label><input type="radio" name="w" value="s"><span><i class="pebble p1"></i>小<small>ちくっと</small></span></label>
+      <label><input type="radio" name="w" value="m" checked><span><i class="pebble p2"></i>中<small>もやもや</small></span></label>
+      <label><input type="radio" name="w" value="l"><span><i class="pebble p3"></i>大<small>ずっしり</small></span></label>
+    </fieldset>
+    <button type="submit" class="burn-btn" id="burnBtn">焚き火にくべる</button>
+    <div class="desk-foot">
+      <p id="note">書いた言葉は保存も送信もされず、燃やすと消えます。</p>
+      <button type="button" class="text-btn" id="watchBtn">焚き火だけ眺める</button>
+    </div>
+  </form>
+
+  <button type="button" class="return-btn" id="returnBtn" hidden>紙をひろげる</button>
+
+  <script src="app.js?v=1"></script>
+</body>
+</html>
