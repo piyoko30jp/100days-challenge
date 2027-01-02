@@ -16,7 +16,7 @@
     '夜空が\n受け取りました', '書いてくれて\nありがとう', '少しだけ\n軽くなりますように', 'もう\n抱えていなくていいよ',
     'あたたかくして\n休みましょう', 'きれいに\n燃えました', 'その気持ちも\n星になりました', 'ゆっくり\n息をはいて'
   ];
-  const WEIGHTS = { s: { pt: 10, burn: 2.3, sparks: 70 }, m: { pt: 25, burn: 2.6, sparks: 105 }, l: { pt: 50, burn: 2.8, sparks: 150 } };
+  const WEIGHTS = { s: { pt: 10, burn: 3.3, sparks: 70 }, m: { pt: 25, burn: 3.7, sparks: 105 }, l: { pt: 50, burn: 4.2, sparks: 150 } };
   const LEVELS = [
     { at: 0, items: ['種火', '三日月'] },
     { at: 50, items: ['星空', 'マグカップ'], say: '星が増えて、あたたかい飲みものが届きました' },
@@ -161,42 +161,86 @@
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
   }
 
-  /* ==================== 炎 ==================== */
-  const FW = 84, FH = 118;
-  const fireCv = document.createElement('canvas'); fireCv.width = FW; fireCv.height = FH;
-  const fireG = fireCv.getContext('2d'), fireImg = fireG.createImageData(FW, FH);
+  /* ==================== 炎：熱を上昇気流と渦で運び、冷えたら消す ==================== */
+  const SW = 150, SH = 210, CELL = 2.1, SX = -SW * CELL / 2, SY = 8 - SH * CELL; // 計算範囲（焚き火の根元が原点）
+  let hotA = new Float32Array(SW * SH), hotB = new Float32Array(SW * SH);
+  const CG = 4, CW = Math.ceil(SW / CG) + 2, CH = Math.ceil(SH / CG) + 2;
+  const psi = new Float32Array(CW * CH), flowU = new Float32Array(CW * CH), flowV = new Float32Array(CW * CH);
+  const fireCv = document.createElement('canvas'); fireCv.width = SW; fireCv.height = SH;
+  const fireG = fireCv.getContext('2d'), fireImg = fireG.createImageData(SW, SH);
+  const bloomCv = document.createElement('canvas'); bloomCv.width = SW / 6; bloomCv.height = SH / 6;
+  const bloomG = bloomCv.getContext('2d');
   const RAMP = new Uint8ClampedArray(256 * 3);
   {
-    const stops = [[0, 176, 34, 10], [.2, 226, 74, 14], [.42, 250, 128, 28], [.66, 255, 184, 62], [.86, 255, 226, 132], [1, 255, 247, 214]];
+    const stops = [[0, 96, 14, 4], [.16, 168, 36, 6], [.34, 226, 82, 12], [.54, 250, 136, 30], [.74, 255, 190, 74], [.9, 255, 226, 138], [1, 255, 244, 204]];
     for (let i = 0; i < 256; i++) {
       const t = i / 255; let k = 0; while (k < stops.length - 2 && t > stops[k + 1][0]) k++;
       const a = stops[k], b = stops[k + 1], m = (t - a[0]) / (b[0] - a[0]);
       for (let c = 0; c < 3; c++) RAMP[i * 3 + c] = lerp(a[c + 1], b[c + 1], m);
     }
   }
-  let heat = FIRE_SIZE[level - 1], fireT = 0;
-  function renderFire() {
-    const d = fireImg.data, h = heat, t = fireT;
-    const wide = 0.5 + 0.4 * Math.min(h, 1.2);
-    for (let y = 0; y < FH; y++) {
-      const v = 1 - (y + 0.5) / FH, vv = v / (h * 0.86);
-      const body = vv < 1 ? Math.pow(1 - vv, 0.72) : 0;
-      const w = wide * (0.62 * body + 0.05) * (0.74 + 0.26 * smooth(0, 0.16, v));
-      const sway = (noise(v * 2.2 - t * 0.9, 9.3) - 0.5) * v * (level >= 4 ? 0.42 : 0.6);
-      const foot = smooth(0, 0.07, v), wild = 1.15 * (0.34 + vv);
-      for (let x = 0; x < FW; x++) {
-        const i = (y * FW + x) * 4;
-        if (vv > 1.25) { d[i + 3] = 0; continue; }
-        const X = (x + 0.5) / FW * 2 - 1 + sway;
-        const n = noise(X * 3.4 + 20, v * 3.4 - t * 2.3) * 0.64 + noise(X * 7.5 + 3, v * 7 - t * 4.1) * 0.36;
-        const q = (1 - Math.abs(X) / w) * 0.85 + (n - 0.5) * wild * 1.5 + 0.1 - vv * 0.3;
-        if (q <= 0) { d[i + 3] = 0; continue; }
-        const c = Math.min(255, q * 235 | 0) * 3;
-        d[i] = RAMP[c]; d[i + 1] = RAMP[c + 1]; d[i + 2] = RAMP[c + 2];
-        d[i + 3] = 255 * smooth(0, 0.26, q) * foot * 0.96 * (1 - smooth(1, 1.25, vv)) * smooth(0, 0.12, 1 - Math.abs(X - sway));
+  let heat = FIRE_SIZE[level - 1], simT = 20, simDebt = 0;
+  // 任意の場所に熱を置く（薪・紙の燃える縁・手元の火）
+  function putHeat(x, y, v) {
+    const i = (x - SX) / CELL | 0, j = (y - SY) / CELL | 0;
+    if (i < 1 || j < 1 || i > SW - 3 || j > SH - 3) return;
+    const k = j * SW + i;
+    if (hotA[k] < v) hotA[k] = v;
+    if (hotA[k + 1] < v * 0.9) hotA[k + 1] = v * 0.9;
+    if (hotA[k + SW] < v * 0.9) hotA[k + SW] = v * 0.9;
+  }
+  function stepFire(dt) {
+    simT += dt;
+    const t = simT, h = CG * CELL;
+    for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) {
+      const x = i * h, y = j * h;
+      psi[j * CW + i] = 1500 * noise(x / 46, (y + t * 95) / 46) + 760 * noise(x / 23 + 31, (y + t * 150) / 25);
+    }
+    for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) {
+      const k = j * CW + i, up = j ? k - CW : k, dn = j < CH - 1 ? k + CW : k, l = i ? k - 1 : k, r = i < CW - 1 ? k + 1 : k;
+      const grow = 0.3 + 0.7 * smooth(0, 70, -(SY + j * h));
+      flowU[k] = (psi[dn] - psi[up]) / (2 * h) * grow; flowV[k] = -(psi[r] - psi[l]) / (2 * h) * grow;
+    }
+    const cool = 0.94 / heat * dt, c = dt / CELL;
+    for (let j = 1; j < SH - 1; j++) {
+      const y = SY + (j + 0.5) * CELL, fj = j / CG, cj = fj | 0, v = fj - cj;
+      const pull = 1.15 * smooth(0, 30, -y) * (1 - smooth(110, 220, -y)), lid = smooth(1, 26, j);
+      for (let i = 1; i < SW - 1; i++) {
+        const k = j * SW + i, t0 = hotA[k];
+        if (t0 === 0 && j < SH - 9 && hotA[k + SW * 3] === 0 && hotA[k + SW * 5 - 1] === 0 && hotA[k + SW * 5 + 1] === 0 && hotA[k + SW] === 0) { hotB[k] = 0; continue; }
+        const x = SX + (i + 0.5) * CELL, fi = i / CG, ci = fi | 0, u = fi - ci, q = cj * CW + ci;
+        const a = (1 - u) * (1 - v), b = u * (1 - v), d = (1 - u) * v, e = u * v;
+        const fu = flowU[q] * a + flowU[q + 1] * b + flowU[q + CW] * d + flowU[q + CW + 1] * e - x * pull;
+        const fv = flowV[q] * a + flowV[q + 1] * b + flowV[q + CW] * d + flowV[q + CW + 1] * e - 105 - 150 * t0;
+        const sx = clamp(i - fu * c, 0, SW - 1.01), sy = clamp(j - fv * c, 0, SH - 1.01);
+        const xi = sx | 0, yi = sy | 0, fx1 = sx - xi, fy1 = sy - yi, m = yi * SW + xi;
+        let w = (hotA[m] * (1 - fx1) + hotA[m + 1] * fx1) * (1 - fy1) + (hotA[m + SW] * (1 - fx1) + hotA[m + SW + 1] * fx1) * fy1;
+        if (w > 0) w = (w - cool * (0.15 + 1.75 * noise(x / 12 + 50, (y + t * 165) / 19))) * lid;
+        hotB[k] = w > 0.004 ? w : 0;
       }
     }
+    [hotA, hotB] = [hotB, hotA];
+    // 薪の上の火元。息をするように強まったり弱まったりする
+    const wide = 27 + 27 * heat, puff = 0.82 + 0.4 * noise(t * 3.1, 7.5);
+    for (let x = -wide; x < wide; x += CELL) {
+      const edge = 1 - (x / wide) ** 2, n = noise(x / 15 + 3, t * 1.8) * 0.62 + noise(x / 6 + 40, t * 4.2) * 0.38;
+      const v = clamp(edge * 1.3 * puff * (0.38 + n), 0, 1) * (0.78 + 0.26 * heat);
+      for (let y = -4; y > -15; y -= CELL) putHeat(x, y - edge * 5, v);
+    }
+  }
+  function renderFire() {
+    const d = fireImg.data, T = hotA;
+    for (let j = 1; j < SH - 1; j++) for (let i = 1; i < SW - 1; i++) {
+      const k = j * SW + i, o = k * 4, t = T[k];
+      if (t < 0.02) { d[o + 3] = 0; continue; }
+      // 炎は中身より「膜」が明るい。温度差の大きいところを光らせる
+      const sheet = Math.min(0.34, (Math.abs(T[k + 1] - T[k - 1]) + Math.abs(T[k + SW] - T[k - SW])) * 0.85);
+      const c = Math.min(255, (t * (0.56 + 0.44 * noise(i / 3.2 + 9, (j * CELL + simT * 210) / 21)) + sheet * smooth(0.06, 0.4, t)) * 255 | 0) * 3;
+      d[o] = RAMP[c]; d[o + 1] = RAMP[c + 1]; d[o + 2] = RAMP[c + 2];
+      d[o + 3] = 255 * Math.min(0.94, t * 1.25 + sheet) * smooth(0.02, 0.2, t);
+    }
     fireG.putImageData(fireImg, 0, 0);
+    bloomG.clearRect(0, 0, bloomCv.width, bloomCv.height); bloomG.drawImage(fireCv, 0, 0, bloomCv.width, bloomCv.height);
   }
 
   /* ==================== 光の素材 ==================== */
@@ -214,6 +258,7 @@
   });
   const SOULS = [['255,201,92', '#fff3cf'], ['255,236,190', '#fffdf4'], ['150,214,255', '#effaff']].map(a => [glowSprite(...a), starSprite(...a)]);
   const EMBER = glowSprite('255,122,30', '#ffe2a0');
+  const SMOKE = glowSprite('128,128,146', 'rgba(128,128,146,.9)');
   const GLOW = sprite(256, (c, s) => {
     const q = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
     q.addColorStop(0, 'rgba(255,164,72,.62)'); q.addColorStop(0.3, 'rgba(255,128,48,.25)'); q.addColorStop(0.65, 'rgba(226,90,40,.07)'); q.addColorStop(1, 'rgba(220,80,40,0)');
@@ -221,7 +266,7 @@
   });
 
   /* 粒子の座標は「焚き火の根元が原点・拡大前」 */
-  let embers = [], ashes = [], souls = [], emberDebt = 0;
+  let smokes = [], torch = null, embers = [], ashes = [], souls = [], emberDebt = 0;
   const addEmber = (x = rand(-34, 34), y = rand(-60, -8), pow = 1) => embers.push({ x, y, vx: rand(-12, 12), vy: -rand(45, 110) * pow, t: 0, life: rand(0.9, 2.3), r: rand(2.4, 5.4), p: rand(0, 9) });
   function addSoul(x, y, early) {
     souls.push({ x, y, vx: rand(-52, 52), vy: early ? -rand(20, 70) : -rand(80, 210), rise: -rand(62, 155), t: 0, life: rand(2.3, 4.1), r: rand(5, 15), p: rand(0, 9), sp: rand(3, 8), sway: rand(8, 26), img: pick(SOULS)[Math.random() < 0.45 ? 1 : 0] });
@@ -231,6 +276,9 @@
   const PW = 340, PH = 216, burnMap = new Float32Array(PW * PH);
   const burnCv = document.createElement('canvas'); burnCv.width = PW; burnCv.height = PH;
   const burnG = burnCv.getContext('2d'); const burnImg = burnG.createImageData(PW, PH);
+  const AW = 114, AH = 72, slow = new Float32Array(AW * AH);
+  const grain = new Float32Array(PW * PH), crease = new Float32Array(PW * PH), charLife = new Float32Array(PW * PH);
+  let burnScale = 0, burnEnd = 0;
   const handFont = getComputedStyle(document.documentElement).getPropertyValue('--hand');
   function makePaper(text) {
     const c = document.createElement('canvas'); c.width = PW; c.height = PH;
@@ -248,7 +296,7 @@
       p.font = `${size}px ${handFont}`; lines = [];
       for (const para of text.split('\n')) {
         let line = '';
-        for (const ch of para) { if (line && p.measureText(line + ch).width > PW - 48) { lines.push(line); line = ''; } line += ch; }
+        for (const ch of para) { if (line && !'、。，．！？…」』）ー'.includes(ch) && p.measureText(line + ch).width > PW - 62) { lines.push(line); line = ''; } line += ch; }
         lines.push(line);
       }
       if (size <= 12 || lines.length * size * 1.45 <= PH - 30) break;
@@ -256,40 +304,89 @@
     p.fillStyle = '#2b2522'; p.textAlign = 'center'; p.textBaseline = 'middle';
     lines.forEach((l, i) => p.fillText(l, PW / 2, PH / 2 + (i - (lines.length - 1) / 2) * size * 1.45));
     const px = p.getImageData(0, 0, PW, PH).data;
-    // 燃える順番：下と端から、むらを付けて
-    const ox = rand(0, 50), oy = rand(0, 50); let lo = 9, hi = -9;
+    const ox = rand(0, 50), oy = rand(0, 50);
     for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
-      const edge = Math.min(x, PW - x, (PH - y) * 0.85, y * 1.7) / (PH * 0.55);
-      const n = noise(x / 34 + ox, y / 34 + oy) * 0.6 + noise(x / 11 + oy, y / 11 + ox) * 0.28 + noise(x / 4, y / 4) * 0.12;
-      const b = Math.min(edge, 1) * 0.62 + n * 0.55 + (1 - y / PH) * 0.3;
-      burnMap[y * PW + x] = b; if (b < lo) lo = b; if (b > hi) hi = b;
+      const k = y * PW + x, fine = noise((x * 0.8 + y * 0.6) / 10 + ox, (y * 0.8 - x * 0.6) / 10 + oy) * 0.62 + noise((x * 0.5 - y * 0.87) / 4.3 + oy, (y * 0.5 + x * 0.87) / 4.3 + ox) * 0.38;
+      grain[k] = fine; crease[k] = noise(x / 26 + oy, y / 19 + ox) - 0.5;
+      charLife[k] = 0.025 + 0.15 * noise(x / 13 + ox, y / 13 + oy) * (0.45 + fine);
     }
-    for (let i = 0; i < burnMap.length; i++) burnMap[i] = (burnMap[i] - lo) / (hi - lo);
+    for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++)
+      slow[y * AW + x] = 0.35 + 1.5 * noise(x / 13 + ox, y / 13 + oy) ** 1.5 + 0.8 * noise(x / 4 + oy, y / 4 + ox);
+    burnMap.fill(9); burnScale = 0;
     return px;
   }
-  function renderPaper(px, p, t) {
-    const d = burnImg.data;
+  // 火元から各点へ火が届くまでの時間。紙のむらで速さが変わり、上へは速く下へは遅く進む
+  function spread(u, v) {
+    const a = new Float32Array(AW * AH).fill(1e6);
+    if (u === undefined) for (let x = AW * 0.25 | 0; x < AW * 0.75; x++) a[(AH - 1) * AW + x] = slow[x] * 5;
+    else a[clamp(v * AH | 0, 0, AH - 1) * AW + clamp(u * AW | 0, 0, AW - 1)] = 0;
+    const N = [[1, 0, 1], [-1, 0, 1], [0, 1, 0.68], [0, -1, 1.45], [1, 1, 1.02], [-1, 1, 1.02], [1, -1, 1.75], [-1, -1, 1.75], [1, 2, 1.62], [-1, 2, 1.62], [2, 1, 2.05], [-2, 1, 2.05], [2, -1, 2.5], [-2, -1, 2.5]];
+    for (let pass = 0, moved = true; moved && pass < 24; pass++) {
+      moved = false;
+      for (let n = 0; n < a.length; n++) {
+        const k = pass & 1 ? n : a.length - 1 - n, x = k % AW, y = k / AW | 0;
+        for (const [dx, dy, c] of N) {
+          const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= AW || Y >= AH) continue;
+          const t = a[Y * AW + X] + c * slow[k]; if (t < a[k] - 1e-4) { a[k] = t; moved = true; }
+        }
+      }
+    }
+    // 格子の段差をならして、焦げ目をなめらかにする
+    for (let n = 0; n < 4; n++) { const b = a.slice(); for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
+      const l = Math.max(0, x - 1), r = Math.min(AW - 1, x + 1), o = y * AW, t = Math.max(0, y - 1) * AW, m = Math.min(AH - 1, y + 1) * AW;
+      a[o + x] = (b[o + x] * 4 + (b[o + l] + b[o + r] + b[t + x] + b[m + x]) * 2 + b[t + l] + b[t + r] + b[m + l] + b[m + r]) / 16;
+    } }
+    return a;
+  }
+  // 火をつける。燃えている途中なら、火元を足す
+  function kindle(u, v, now) {
+    const a = spread(u, v);
+    if (!burnScale) burnScale = 1 / a.reduce((m, t) => Math.max(m, t), 0);
+    burnEnd = 0;
     for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
-      const k = y * PW + x, i = k * 4, q = burnMap[k] - p;
-      if (q < 0) { d[i + 3] = 0; continue; }
-      let j = i;
-      if (q < 0.34) { // 焦げ目の近くほど文字がゆがむ
-        const a = (1 - q / 0.34) * 9;
-        const sx = clamp(x + Math.sin(y * 0.11 + t * 6) * a | 0, 0, PW - 1), sy = clamp(y + Math.sin(x * 0.085 + t * 7.3) * a | 0, 0, PH - 1);
-        j = (sy * PW + sx) * 4;
+      const fx1 = Math.min(x / PW * AW, AW - 1.01), fy1 = Math.min(y / PH * AH, AH - 1.01), xi = fx1 | 0, yi = fy1 | 0, p = fx1 - xi, q = fy1 - yi, m = yi * AW + xi, k = y * PW + x;
+      const t = (a[m] * (1 - p) + a[m + 1] * p) * (1 - q) + (a[m + AW] * (1 - p) + a[m + AW + 1] * p) * q;
+      burnMap[k] = Math.min(burnMap[k], now + t * burnScale + grain[k] * 0.02);
+      if (burnMap[k] > burnEnd) burnEnd = burnMap[k];
+    }
+  }
+  function renderPaper(px, p, t, pose, night) {
+    const d = burnImg.data, cs = Math.cos(pose.rot), sn = Math.sin(pose.rot), unit = pose.w / PW / cam.s;
+    const ox = (pose.x - cam.x) / cam.s, oy = (pose.y - cam.y) / cam.s;
+    for (let y = 0; y < PH; y++) {
+      const lit = lerp(1, 0.66 + 0.34 * y / PH, night); // 夜なので、下の火に照らされる
+      for (let x = 0; x < PW; x++) {
+        const k = y * PW + x, i = k * 4, q = burnMap[k] - p;
+        if (q < 0.014 && q > -0.022 && (x * 5 + y * 3 + frame) % 7 === 0) { // 燃える縁から炎が立つ
+          const X = (x - PW / 2) * unit, Y = (y - PH / 2) * unit;
+          putHeat(ox + X * cs - Y * sn, oy + X * sn + Y * cs, 0.34 + 0.72 * noise(x / 24 + t * 1.3, y / 24 - t * 2.2));
+        }
+        if (q < 0) { // 炭になった紙。赤い火が這い、やがて崩れる
+          const age = -q / charLife[k];
+          if (age >= 1) { d[i + 3] = 0; continue; }
+          const g1 = Math.max(0, 1 - age * 1.5) * smooth(0.4, 0.72, grain[k] + 0.16 * Math.sin(t * 7 + x * 0.16 + y * 0.1)), ash = 20 + 26 * age + crease[k] * 22;
+          d[i] = ash + 225 * g1; d[i + 1] = ash * 0.93 + 74 * g1; d[i + 2] = ash * 0.93 + 8 * g1; d[i + 3] = 250 * (1 - smooth(0.72, 1, age));
+          continue;
+        }
+        let j = i, shade = lit;
+        if (q < 0.24) { // 熱で紙が波打ち、文字もゆがむ
+          const near = (1 - q / 0.24) ** 2;
+          const sx = clamp(x + (crease[k] * 15 + Math.sin(y * 0.07 + t * 2.6) * 3.5) * near | 0, 0, PW - 1), sy = clamp(y + (crease[k] * -11 + Math.sin(x * 0.06 + t * 3.1) * 3.5) * near | 0, 0, PH - 1);
+          j = (sy * PW + sx) * 4; shade *= 1 + crease[k] * 0.75 * near;
+        }
+        let r = px[j] * shade, gg = px[j + 1] * shade * lerp(1, 0.93, night), b = px[j + 2] * shade * lerp(1, 0.8, night);
+        if (q < 0.17) { // きつね色 → 焦げ茶 → 黒
+          const w = q + (grain[k] - 0.5) * 0.02, m = smooth(0.15, 0.05, w), n = smooth(0.066, 0.016, w);
+          r = lerp(r * lerp(1, 0.6, m), 20, n); gg = lerp(gg * lerp(1, 0.38, m), 13, n); b = lerp(b * lerp(1, 0.2, m), 11, n);
+          if (q < 0.011) { const e = (1 - q / 0.011) * (0.5 + grain[k]); r = lerp(r, 255, Math.min(1, e * 1.4)); gg = lerp(gg, 150, Math.min(1, e)); b = lerp(b, 46, Math.min(1, e)); }
+        }
+        d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = 255;
       }
-      let r = px[j], gg = px[j + 1], b = px[j + 2];
-      if (q < 0.3) { // きつね色 → 焦げ茶 → 黒 → 燃える縁
-        const m = smooth(0.3, 0.14, q), n = smooth(0.16, 0.06, q);
-        r = lerp(lerp(r, r * 0.66, m), 26, n); gg = lerp(lerp(gg, gg * 0.4, m), 17, n); b = lerp(lerp(b, b * 0.2, m), 15, n);
-        if (q < 0.045) { const e = 1 - q / 0.045, f = 0.72 + 0.28 * Math.sin(x * 0.3 + y * 0.23 + t * 19); r = lerp(r, 255, Math.min(1, e * 1.7) * f); gg = lerp(gg, 60 + 140 * e, e * f); b = lerp(b, 70 * e, e); }
-      }
-      d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = 255;
     }
     burnG.putImageData(burnImg, 0, 0);
   }
 
-  /* ==================== 進行：落ちる → 燃える → 成仏 ==================== */
+  /* ==================== 進行：紙が来る → 火をつける場所を選ぶ → 燃える → 成仏 ==================== */
   const FLY = 0.75, RISE = 2.7, END = 3.9;
   const PAPER_W = 226, PAPER_H = PAPER_W * PH / PW;
   let lastBlessing = '';
@@ -314,32 +411,54 @@
   function setAway(v) { document.body.classList.toggle('away', v); desk.inert = v; }
 
   function paperPose() {
-    const s = scene, hover = { x: cam.x, y: cam.y - 158 * cam.s, w: PAPER_W * cam.s };
+    const s = scene, hover = { x: cam.x, y: cam.y - 212 * cam.s, w: PAPER_W * cam.s };
     if (s.phase === 'fly') {
       const k = clamp(s.t / FLY, 0, 1), e = k * k * (3 - 2 * k);
-      return { x: lerp(s.from.x, hover.x, e), y: lerp(s.from.y, hover.y, e) - Math.sin(k * Math.PI) * 70 * cam.s, w: lerp(s.from.w, hover.w, e), rot: Math.sin(k * 5) * 0.12 * (1 - k * 0.5) };
+      return { x: lerp(s.from.x, hover.x, e), y: lerp(s.from.y, hover.y, e), w: lerp(s.from.w, hover.w, e), rot: Math.sin(k * Math.PI) * 0.1 - 0.03 * e };
     }
-    const k = s.t / s.w.burn;
-    return { x: hover.x + Math.sin(s.t * 2.1) * 3 * cam.s, y: hover.y + k * 52 * cam.s, w: hover.w * (1 - k * 0.07), rot: -0.058 + Math.sin(s.t * 1.7) * 0.03 };
+    const k = s.phase === 'burn' ? Math.min(1, s.p) : 0;
+    return { x: hover.x + Math.sin(clock * 1.5) * 2.5 * cam.s, y: hover.y + (Math.sin(clock * 1.9) * 2.5 + 46 * k * k) * cam.s, w: hover.w, rot: -0.03 + Math.sin(clock * 1.3) * 0.016 };
+  }
+  // 画面の位置 → 紙の上の位置（0〜1）。紙の外なら null
+  function onPaper(cx, cy) {
+    const p = paperPose(), dx = cx - p.x, dy = cy - p.y, c = Math.cos(p.rot), n = Math.sin(p.rot);
+    const u = (dx * c + dy * n) / p.w + 0.5, v = (dy * c - dx * n) / (p.w * PH / PW) + 0.5;
+    return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? { u, v } : null;
+  }
+  function light(u, v) {
+    const s = scene; if (!s) return;
+    if (s.phase === 'aim') {
+      kindle(u, v, 0); s.phase = 'burn'; s.t = 0; s.p = 0; s.fires = 1; choosing(false);
+      sound.ignite(); sound.burn(s.w.burn + 0.6);
+    } else if (s.phase === 'burn' && u !== undefined && s.fires < 5 && s.p < 0.8) { s.fires++; kindle(u, v, s.p); sound.ignite(0.45); }
+  }
+  function choosing(v) {
+    document.body.classList.toggle('choosing', v); $('lightBtn').hidden = !v;
+    $('guide').classList.toggle('on', v); if (v) { $('guide').textContent = '火をつけたい場所をタップ'; $('lightBtn').focus({ preventScroll: true }); }
   }
 
   function stepScene(dt) {
     const s = scene; s.t += dt;
     if (s.phase === 'fly' && s.t >= FLY) {
-      s.phase = 'burn'; s.t = 0; sound.ignite(); sound.burn(s.w.burn);
-      for (let i = 0; i < 22 * reduce; i++) addEmber(rand(-50, 50), rand(-110, -40), 1.5);
+      s.phase = 'aim'; s.t = 0; choosing(true);
+    } else if (s.phase === 'aim') {
+      if (torch) for (let i = 0; i < 5; i++) putHeat((torch.x - cam.x) / cam.s + rand(-2.5, 2.5), (torch.y - cam.y) / cam.s - rand(0, 5), rand(0.6, 0.95)); // マウスの先の小さな火
     } else if (s.phase === 'burn') {
-      const p = lerp(-0.1, 1.01, Math.pow(s.t / s.w.burn, 0.92)); s.p = p;
-      // 焦げた縁から灰がこぼれる
+      s.p += dt / s.w.burn * lerp(0.5, 1.45, smooth(0, 0.45, s.p)); const p = s.p;
+      // 炭になった紙が、はがれて舞い、崩れ落ちる
       const pose = paperPose(), cx = (pose.x - cam.x) / cam.s, cy = (pose.y - cam.y) / cam.s;
-      for (let i = 0; i < 70; i++) {
-        const k = Math.floor(Math.random() * burnMap.length), q = burnMap[k] - p;
-        if (q > 0 && q < 0.05 && ashes.length < 260) ashes.push({
-          x: cx + (k % PW / PW - 0.5) * PAPER_W, y: cy + (Math.floor(k / PW) / PH - 0.5) * PAPER_H,
-          vx: rand(-16, 16), vy: rand(-34, 12), r: rand(1.4, 4.6), a: rand(0, 6), va: rand(-5, 5), floor: rand(-14, 6), p: rand(0, 9), c: Math.random() < 0.6 ? '38,30,30' : '124,112,108', hot: rand(0.2, 0.7), fade: 1
-        });
+      for (let i = 0; i < 90; i++) {
+        const k = Math.floor(Math.random() * burnMap.length), age = (p - burnMap[k]) / charLife[k];
+        if (age > 0.5 && age < 1 && ashes.length < 240) {
+          const up = Math.random() < 0.4;
+          ashes.push({
+            x: cx + (k % PW / PW - 0.5) * PAPER_W, y: cy + (Math.floor(k / PW) / PH - 0.5) * PAPER_H, up,
+            vx: rand(-14, 14), vy: up ? -rand(30, 95) : rand(-22, 14), r: rand(0.6, 2.8), flat: rand(0.35, 1), a: rand(0, 6), va: rand(-4, 4), floor: rand(-14, 6), p: rand(0, 9), c: Math.random() < 0.7 ? '30,25,26' : '108,100,98', hot: Math.random() < 0.3 ? rand(0.2, 0.9) : 0, fade: 1
+          });
+        }
       }
-      if (s.t >= s.w.burn) {
+      if (Math.random() < dt * 16) smokes.push({ x: cx + rand(-70, 70), y: cy - rand(20, 70), t: 0, life: rand(1.8, 3), r: rand(16, 30), vx: rand(-9, 9), p: rand(0, 9) });
+      if (p >= burnEnd + 0.13) {
         s.phase = 'rise'; s.t = 0; s.px = null; burnImg.data.fill(0); burnG.clearRect(0, 0, PW, PH);
         // 灰の色が消え、その場所から光が生まれる
         ashes.forEach((a, i) => { a.out = true; if (i % 3 === 0) addSoul(a.x, a.y, true); });
@@ -419,11 +538,10 @@
     // 火の大きさ
     const base = FIRE_SIZE[level - 1];
     let goal = base;
-    if (scene && scene.phase === 'burn') goal = Math.min(1.12, Math.max(base + 0.24, 0.86));
+    if (scene && scene.phase === 'burn') goal = Math.min(0.95, base + 0.16);
     else if (scene && scene.phase === 'rise') goal = base * 0.9;
     else if (dragHot) goal = base + 0.16;
     heat = lerp(heat, goal, 1 - Math.exp(-dt * 2.8));
-    fireT += dt * (calm ? 0.45 : 0.86);
     const wob = (noise(clock * 3.1, 2.5) - 0.5) * (level >= 4 ? 0.1 : 0.24) * (calm ? 0.3 : 1);
 
     if (shownPoints < save.points) { shownPoints = Math.min(save.points, shownPoints + dt * 34); renderStats(); }
@@ -441,30 +559,45 @@
     g.drawImage(GLOW, -R * 1.25, 8 - R * 0.22, R * 2.5, R * 0.44);
     g.globalAlpha = 1;
 
-    // 炎
-    renderFire();
-    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-    g.drawImage(fireCv, -98, -270, 196, 276);
+    // 熾火（おきび）
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 16; i++) { const n = noise(i * 7.3, clock * 0.9 + i), r = 5 + 7 * n; g.globalAlpha = 0.25 + 0.6 * n; g.drawImage(EMBER, (i - 7.5) * 6.6 - r, -3 + (i * 5 % 4) * 2.2 - r * 0.7, r * 2, r * 1.4); }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+
+    // 煙
+    for (const m of smokes) {
+      m.t += dt; const u = m.t / m.life, r = m.r * (1 + u * 2.2); m.y -= (78 - 26 * u) * dt; m.x += (m.vx + Math.sin(m.t * 1.6 + m.p) * 14) * dt;
+      g.globalAlpha = 0.2 * Math.sin(Math.min(1, u) * Math.PI); g.drawImage(SMOKE, m.x - r, m.y - r, r * 2, r * 2);
+    }
+    smokes = smokes.filter(m => m.t < m.life); g.globalAlpha = 1;
 
     // 紙
     if (scene && scene.px) {
       const pose = paperPose(), h = pose.w * PH / PW;
-      renderPaper(scene.px, scene.phase === 'burn' ? scene.p ?? -0.35 : -0.35, clock);
+      renderPaper(scene.px, scene.phase === 'burn' ? scene.p : 0, clock, pose, scene.phase === 'fly' ? clamp(scene.t / FLY, 0, 1) : 1);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.save(); g.translate(pose.x, pose.y); g.rotate(pose.rot);
       g.drawImage(burnCv, -pose.w / 2, -h / 2, pose.w, h); g.restore();
       toWorld();
-      if (scene.phase === 'burn') { g.globalAlpha = 0.5; g.globalCompositeOperation = 'lighter'; g.drawImage(fireCv, 0, FH * 0.42, FW, FH * 0.58, -98, -270 + 276 * 0.42, 196, 276 * 0.58); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
     }
+
+    // 炎（紙の縁から立つ火も同じ流れの中で揺れる）
+    simDebt = Math.min(simDebt + dt * (calm ? 0.55 : 1), 0.05);
+    while (simDebt >= 1 / 60) { stepFire(1 / 60); simDebt -= 1 / 60; }
+    renderFire();
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(fireCv, SX, SY, SW * CELL, SH * CELL);
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.3; g.drawImage(bloomCv, SX, SY, SW * CELL, SH * CELL);
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
 
     // 灰
     for (const a of ashes) {
-      if (a.out) a.fade -= dt * 1.7;
-      if (a.y < a.floor) { a.vy += 92 * dt; a.vx *= 1 - dt; a.x += (a.vx + Math.sin(clock * 4 + a.p) * 20) * dt; a.y += a.vy * dt; a.a += a.va * dt; }
+      if (a.out) a.fade -= dt * 1.7; else if (a.up) a.fade -= dt * 0.55;
+      if (a.y < a.floor) { a.vy += (a.up ? 12 : 92) * dt; a.vx *= 1 - dt; a.x += (a.vx + Math.sin(clock * 4 + a.p) * 20) * dt; a.y += a.vy * dt; a.a += a.va * dt; }
       a.hot = Math.max(0, a.hot - dt);
       if (a.fade <= 0) continue;
-      g.save(); g.globalAlpha = a.fade * 0.92; g.translate(a.x, a.y); g.rotate(a.a);
-      g.fillStyle = a.hot > 0 ? '#ff8a35' : `rgb(${a.c})`; g.beginPath(); g.moveTo(-a.r, -a.r * 0.4); g.lineTo(a.r * 0.5, -a.r * 0.7); g.lineTo(a.r, a.r * 0.4); g.lineTo(-a.r * 0.3, a.r * 0.6); g.fill(); g.restore();
+      g.save(); g.globalAlpha = a.fade * 0.92; g.translate(a.x, a.y); g.rotate(a.a); g.scale(1, a.flat);
+      g.fillStyle = a.hot > 0 ? '#f0722a' : `rgb(${a.c})`; g.beginPath(); g.moveTo(-a.r, -a.r * 0.4); g.lineTo(a.r * 0.5, -a.r * 0.7); g.lineTo(a.r, a.r * 0.4); g.lineTo(-a.r * 0.3, a.r * 0.6); g.fill(); g.restore();
     }
     ashes = ashes.filter(a => a.fade > 0);
 
@@ -557,15 +690,15 @@
         $('soundBtn').setAttribute('aria-pressed', v); $('soundState').textContent = v ? 'ON' : 'OFF';
       },
       hide(h) { if (!ac || !on) return; clearTimeout(timer); if (h) ac.suspend(); else { ac.resume(); crackle(); } },
-      ignite() { // ボッ！
+      ignite(gain = 1) { // ボッ！
         if (!ready()) return; const t = ac.currentTime + 0.01;
         const f = burst(t, 0.75, 260, 0.5, 0.01, 'lowpass'); f.frequency.exponentialRampToValueAtTime(1500, t + 0.09); f.frequency.exponentialRampToValueAtTime(160, t + 0.7);
         const s = ac.createBufferSource(), lf = ac.createBiquadFilter(), v = ac.createGain(); s.buffer = noiseBuf; lf.type = 'lowpass';
         lf.frequency.setValueAtTime(240, t); lf.frequency.exponentialRampToValueAtTime(1300, t + 0.1); lf.frequency.exponentialRampToValueAtTime(180, t + 0.8);
-        v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(0.5, t + 0.07); v.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
+        v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(0.5 * gain, t + 0.07); v.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
         s.connect(lf).connect(v).connect(master); s.start(t, 1, 0.9);
         const o = ac.createOscillator(), og = ac.createGain(); o.frequency.setValueAtTime(105, t); o.frequency.exponentialRampToValueAtTime(44, t + 0.28);
-        og.gain.setValueAtTime(0.0001, t); og.gain.linearRampToValueAtTime(0.42, t + 0.02); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.34); o.connect(og).connect(master); o.start(t); o.stop(t + 0.4);
+        og.gain.setValueAtTime(0.0001, t); og.gain.linearRampToValueAtTime(0.42 * gain, t + 0.02); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.34); o.connect(og).connect(master); o.start(t); o.stop(t + 0.4);
       },
       burn(sec) { // パチパチ、ジュワッ
         if (!ready()) return; const t = ac.currentTime; busyUntil = t + sec; clearTimeout(timer); crackle();
@@ -631,6 +764,14 @@
     else { paper.classList.add('back'); paper.style.transform = ''; }
   };
   paper.addEventListener('pointerup', drop); paper.addEventListener('pointercancel', drop);
+
+  // 火をつける場所を選ぶ。燃えている途中にも足せる
+  addEventListener('pointerdown', e => {
+    if (!scene || e.button || e.target.closest?.('button, a')) return;
+    const at = onPaper(e.clientX, e.clientY); if (at) light(at.u, at.v);
+  });
+  addEventListener('pointermove', e => { torch = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null; });
+  $('lightBtn').addEventListener('click', () => light());
 
   // 眺めるモード
   let quietTimer;
